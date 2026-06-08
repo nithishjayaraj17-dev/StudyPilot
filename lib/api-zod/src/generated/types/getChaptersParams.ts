@@ -5,12 +5,9 @@
  * StudyPilot API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { GetChaptersClass } from './getChaptersClass';
-import type { GetChaptersExam } from './getChaptersExam';
-import type { GetChaptersSubject } from './getChaptersSubject';
 
 export type GetChaptersParams = {
-exam?: GetChaptersExam;
-class?: GetChaptersClass;
-subject?: GetChaptersSubject;
+exam?: string;
+class?: string;
+subject?: string;
 };

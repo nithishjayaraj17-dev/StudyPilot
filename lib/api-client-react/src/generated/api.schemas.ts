@@ -9,33 +9,6 @@ export interface HealthStatus {
   status: string;
 }
 
-export type ChapterSubject = typeof ChapterSubject[keyof typeof ChapterSubject];
-
-
-export const ChapterSubject = {
-  Physics: 'Physics',
-  Chemistry: 'Chemistry',
-  Biology: 'Biology',
-  Mathematics: 'Mathematics',
-} as const;
-
-export type ChapterClass = typeof ChapterClass[keyof typeof ChapterClass];
-
-
-export const ChapterClass = {
-  NUMBER_11: '11',
-  NUMBER_12: '12',
-} as const;
-
-export type ChapterExam = typeof ChapterExam[keyof typeof ChapterExam];
-
-
-export const ChapterExam = {
-  'MHT-CET_PCM': 'MHT-CET PCM',
-  JEE: 'JEE',
-  NEET: 'NEET',
-} as const;
-
 export type ChapterStatus = typeof ChapterStatus[keyof typeof ChapterStatus];
 
 
@@ -46,16 +19,20 @@ export const ChapterStatus = {
 } as const;
 
 export interface Chapter {
-  id: number;
+  id: string;
   name: string;
-  subject: ChapterSubject;
-  class: ChapterClass;
-  exam: ChapterExam;
+  subject: string;
+  class: string;
+  exam: string;
   /** Progress percentage 0-100 */
   progress: number;
   status: ChapterStatus;
   /** Whether this chapter is in today's plan */
   is_today: boolean;
+  /** Chapter difficulty level */
+  difficulty?: string;
+  /** Estimated hours to complete this chapter */
+  estimated_hours?: number;
 }
 
 export interface SubjectSummary {
@@ -83,83 +60,25 @@ export interface ProgressInput {
      */
   progress: number;
   status: ProgressInputStatus;
-  is_today?: boolean;
 }
 
 export type GetChaptersParams = {
-exam?: GetChaptersExam;
-class?: GetChaptersClass;
-subject?: GetChaptersSubject;
+exam?: string;
+class?: string;
+subject?: string;
 };
-
-export type GetChaptersExam = typeof GetChaptersExam[keyof typeof GetChaptersExam];
-
-
-export const GetChaptersExam = {
-  'MHT-CET_PCM': 'MHT-CET PCM',
-  JEE: 'JEE',
-  NEET: 'NEET',
-} as const;
-
-export type GetChaptersClass = typeof GetChaptersClass[keyof typeof GetChaptersClass];
-
-
-export const GetChaptersClass = {
-  NUMBER_11: '11',
-  NUMBER_12: '12',
-} as const;
-
-export type GetChaptersSubject = typeof GetChaptersSubject[keyof typeof GetChaptersSubject];
-
-
-export const GetChaptersSubject = {
-  Physics: 'Physics',
-  Chemistry: 'Chemistry',
-  Biology: 'Biology',
-  Mathematics: 'Mathematics',
-} as const;
 
 export type GetChaptersSummaryParams = {
-exam?: GetChaptersSummaryExam;
-class?: GetChaptersSummaryClass;
+exam?: string;
+class?: string;
 };
-
-export type GetChaptersSummaryExam = typeof GetChaptersSummaryExam[keyof typeof GetChaptersSummaryExam];
-
-
-export const GetChaptersSummaryExam = {
-  'MHT-CET_PCM': 'MHT-CET PCM',
-  JEE: 'JEE',
-  NEET: 'NEET',
-} as const;
-
-export type GetChaptersSummaryClass = typeof GetChaptersSummaryClass[keyof typeof GetChaptersSummaryClass];
-
-
-export const GetChaptersSummaryClass = {
-  NUMBER_11: '11',
-  NUMBER_12: '12',
-} as const;
 
 export type GetTodayPlanParams = {
-exam?: GetTodayPlanExam;
-class?: GetTodayPlanClass;
+exam?: string;
+class?: string;
+/**
+ * User's daily study hours budget (from profile)
+ */
+daily_hours?: number;
 };
-
-export type GetTodayPlanExam = typeof GetTodayPlanExam[keyof typeof GetTodayPlanExam];
-
-
-export const GetTodayPlanExam = {
-  'MHT-CET_PCM': 'MHT-CET PCM',
-  JEE: 'JEE',
-  NEET: 'NEET',
-} as const;
-
-export type GetTodayPlanClass = typeof GetTodayPlanClass[keyof typeof GetTodayPlanClass];
-
-
-export const GetTodayPlanClass = {
-  NUMBER_11: '11',
-  NUMBER_12: '12',
-} as const;
 

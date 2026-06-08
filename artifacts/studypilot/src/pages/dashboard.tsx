@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { useFilters } from "@/lib/filter-context";
+import { useAuth } from "@/lib/auth-context";
 import {
   useGetTodayPlan,
   getGetTodayPlanQueryKey,
@@ -9,109 +10,214 @@ import {
 import { ChapterCard } from "@/components/chapter-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { BookOpen, Target, CalendarDays } from "lucide-react";
+import { BookOpen, Target, CalendarDays, Clock, Flame, CheckCircle2 } from "lucide-react";
 
 export default function Dashboard() {
   const { filters } = useFilters();
+  const { profile } = useAuth();
 
   const examParam = filters.exam as any;
   const classParam = filters.classLevel as any;
+  const dailyHours = profile?.daily_study_hours ?? 4;
 
   const { data: todayPlan, isLoading: isLoadingToday } = useGetTodayPlan(
-    { exam: examParam, class: classParam },
-    { query: { queryKey: getGetTodayPlanQueryKey({ exam: examParam, class: classParam }) } }
+    { exam: examParam, class: classParam, daily_hours: dailyHours },
+    {
+      query: {
+        queryKey: getGetTodayPlanQueryKey({ exam: examParam, class: classParam, daily_hours: dailyHours }),
+      },
+    }
   );
 
   const { data: summary, isLoading: isLoadingSummary } = useGetChaptersSummary(
     { exam: examParam, class: classParam },
-    { query: { queryKey: getGetChaptersSummaryQueryKey({ exam: examParam, class: classParam }) } }
+    {
+      query: {
+        queryKey: getGetChaptersSummaryQueryKey({ exam: examParam, class: classParam }),
+      },
+    }
   );
+
+  // Group today's plan by subject
+  const todayBySubject = useMemo(() => {
+    if (!todayPlan) return {};
+    return todayPlan.reduce(
+      (acc, ch) => {
+        const key = ch.subject;
+        if (!acc[key]) acc[key] = [];
+        acc[key].push(ch);
+        return acc;
+      },
+      {} as Record<string, typeof todayPlan>
+    );
+  }, [todayPlan]);
+
+  const todaySubjects = Object.keys(todayBySubject).sort();
+
+  // Budget summary
+  const plannedHours = useMemo(
+    () => todayPlan?.reduce((s, c) => s + (c.estimated_hours ?? 1), 0) ?? 0,
+    [todayPlan]
+  );
+  const budgetPct = Math.min(100, Math.round((plannedHours / dailyHours) * 100));
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      {/* Page Header */}
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
         <p className="text-muted-foreground mt-1">
-          Your progress for {filters.exam} — {filters.classLevel}
+          {filters.exam} · {filters.classLevel}
         </p>
       </div>
 
       {/* Subject Progress Cards */}
-      <div>
+      <section>
         <div className="flex items-center gap-2 mb-4">
           <BookOpen className="w-5 h-5 text-primary" />
           <h2 className="text-xl font-semibold tracking-tight">Subject Progress</h2>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {isLoadingSummary
             ? Array.from({ length: 3 }).map((_, i) => (
-                <Card key={i} className="overflow-hidden">
+                <Card key={i}>
                   <CardHeader className="p-4 pb-2">
                     <Skeleton className="h-4 w-24 mb-2" />
                     <Skeleton className="h-8 w-16" />
                   </CardHeader>
                   <CardContent className="p-4 pt-0">
                     <Skeleton className="h-2 w-full mt-4" />
+                    <Skeleton className="h-3 w-full mt-3" />
                   </CardContent>
                 </Card>
               ))
             : summary?.map((sub) => (
-                <Card key={sub.subject} className="overflow-hidden border-border/50" data-testid={`card-subject-${sub.subject}`}>
+                <Card
+                  key={sub.subject}
+                  className="overflow-hidden border-border/50"
+                  data-testid={`card-subject-${sub.subject}`}
+                >
                   <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
                     <CardTitle className="text-sm font-medium text-muted-foreground capitalize">
                       {sub.subject}
                     </CardTitle>
-                    <BookOpen className="h-4 w-4 text-muted-foreground/50" />
+                    <BookOpen className="h-4 w-4 text-muted-foreground/40" />
                   </CardHeader>
                   <CardContent className="p-4 pt-0">
                     <div className="text-2xl font-bold font-mono">{Math.round(sub.avg_progress)}%</div>
-                    <div className="flex items-center gap-2 mt-3 mb-2">
-                      <Progress value={sub.avg_progress} className="h-2" />
-                    </div>
-                    <div className="text-xs text-muted-foreground flex justify-between mt-2">
-                      <span>{sub.completed}/{sub.total_chapters} Completed</span>
-                      <span>{sub.in_progress} In Progress</span>
+                    <Progress value={sub.avg_progress} className="h-1.5 mt-3 mb-2" />
+                    <div className="text-xs text-muted-foreground flex justify-between">
+                      <span className="flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3" />
+                        {sub.completed}/{sub.total_chapters} done
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        {sub.in_progress} in progress
+                      </span>
                     </div>
                   </CardContent>
                 </Card>
               ))}
         </div>
-      </div>
+      </section>
 
       {/* Today's Plan */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-2">
-          <CalendarDays className="w-5 h-5 text-primary" />
-          <h2 className="text-xl font-semibold tracking-tight">Today's Plan</h2>
+      <section className="space-y-4">
+        {/* Header with budget bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <CalendarDays className="w-5 h-5 text-primary" />
+            <h2 className="text-xl font-semibold tracking-tight">Today's Plan</h2>
+          </div>
+
+          {!isLoadingToday && todayPlan && todayPlan.length > 0 && (
+            <div className="flex items-center gap-3 text-sm">
+              <div className="flex items-center gap-1.5 text-muted-foreground">
+                <Clock className="w-4 h-4" />
+                <span className="font-mono font-medium">
+                  {plannedHours.toFixed(1)}
+                  <span className="text-muted-foreground/60">/{dailyHours}h</span>
+                </span>
+              </div>
+              <div className="w-24 h-1.5 rounded-full bg-muted overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-primary transition-all"
+                  style={{ width: `${budgetPct}%` }}
+                />
+              </div>
+              <Badge variant="secondary" className="font-mono text-xs">
+                {todayPlan.length} chapter{todayPlan.length !== 1 ? "s" : ""}
+              </Badge>
+            </div>
+          )}
         </div>
 
+        {/* Priority legend */}
+        {!isLoadingToday && todayPlan && todayPlan.length > 0 && (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Flame className="w-3.5 h-3.5 text-orange-400" />
+            <span>Ordered by difficulty (Hard first), then lowest progress</span>
+          </div>
+        )}
+
         {isLoadingToday ? (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-32 w-full rounded-xl" />
+          <div className="space-y-6">
+            {Array.from({ length: 2 }).map((_, i) => (
+              <div key={i}>
+                <Skeleton className="h-5 w-28 mb-3 rounded" />
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <Skeleton className="h-32 rounded-xl" />
+                  <Skeleton className="h-32 rounded-xl" />
+                </div>
+              </div>
             ))}
           </div>
-        ) : todayPlan && todayPlan.length > 0 ? (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {todayPlan.map((chapter) => (
-              <ChapterCard key={chapter.id} chapter={chapter} />
-            ))}
+        ) : todaySubjects.length > 0 ? (
+          <div className="space-y-6">
+            {todaySubjects.map((subject) => {
+              const chapters = todayBySubject[subject];
+              const subjectHours = chapters.reduce((s, c) => s + (c.estimated_hours ?? 1), 0);
+              return (
+                <div key={subject}>
+                  {/* Subject header */}
+                  <div className="flex items-center gap-2 mb-3">
+                    <h3 className="font-semibold text-base capitalize">{subject}</h3>
+                    <Badge variant="outline" className="text-xs font-mono">
+                      {subjectHours.toFixed(1)}h
+                    </Badge>
+                    <div className="flex-1 h-px bg-border" />
+                    <span className="text-xs text-muted-foreground shrink-0">
+                      {chapters.length} chapter{chapters.length !== 1 ? "s" : ""}
+                    </span>
+                  </div>
+
+                  {/* Chapter cards */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    {chapters.map((chapter) => (
+                      <ChapterCard key={chapter.id} chapter={chapter} />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         ) : (
           <Card className="border-dashed">
             <CardContent className="flex flex-col items-center justify-center p-12 text-center">
-              <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-4">
-                <Target className="w-6 h-6 text-primary" />
+              <div className="w-12 h-12 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mb-4">
+                <CheckCircle2 className="w-6 h-6 text-green-600 dark:text-green-400" />
               </div>
               <h3 className="text-lg font-medium mb-1">All caught up!</h3>
               <p className="text-sm text-muted-foreground max-w-sm">
-                No pending chapters for this exam and class. Head to Study Plan to explore all chapters.
+                No pending chapters for {filters.exam} · {filters.classLevel}. Head to Study Plan to explore everything.
               </p>
             </CardContent>
           </Card>
         )}
-      </div>
+      </section>
     </div>
   );
 }

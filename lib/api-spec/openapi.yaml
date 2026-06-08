@@ -40,17 +40,14 @@ paths:
           in: query
           schema:
             type: string
-            enum: [MHT-CET PCM, JEE, NEET]
         - name: class
           in: query
           schema:
             type: string
-            enum: ["11", "12"]
         - name: subject
           in: query
           schema:
             type: string
-            enum: [Physics, Chemistry, Biology, Mathematics]
       responses:
         "200":
           description: List of chapters
@@ -72,12 +69,10 @@ paths:
           in: query
           schema:
             type: string
-            enum: [MHT-CET PCM, JEE, NEET]
         - name: class
           in: query
           schema:
             type: string
-            enum: ["11", "12"]
       responses:
         "200":
           description: Summary of progress by subject
@@ -93,18 +88,21 @@ paths:
       operationId: getTodayPlan
       tags: [chapters]
       summary: Get today's study plan
-      description: Returns chapters suggested for today based on exam and class
+      description: Returns prioritised chapters that fit within the user's daily study hours budget
       parameters:
         - name: exam
           in: query
           schema:
             type: string
-            enum: [MHT-CET PCM, JEE, NEET]
         - name: class
           in: query
           schema:
             type: string
-            enum: ["11", "12"]
+        - name: daily_hours
+          in: query
+          description: User's daily study hours budget (from profile)
+          schema:
+            type: number
       responses:
         "200":
           description: Today's chapters plan
@@ -126,7 +124,7 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
+            type: string
       requestBody:
         required: true
         content:
@@ -157,18 +155,15 @@ components:
       type: object
       properties:
         id:
-          type: integer
+          type: string
         name:
           type: string
         subject:
           type: string
-          enum: [Physics, Chemistry, Biology, Mathematics]
         class:
           type: string
-          enum: ["11", "12"]
         exam:
           type: string
-          enum: [MHT-CET PCM, JEE, NEET]
         progress:
           type: integer
           description: Progress percentage 0-100
@@ -178,6 +173,12 @@ components:
         is_today:
           type: boolean
           description: Whether this chapter is in today's plan
+        difficulty:
+          type: string
+          description: Chapter difficulty level
+        estimated_hours:
+          type: number
+          description: Estimated hours to complete this chapter
       required:
         - id
         - name
@@ -221,8 +222,6 @@ components:
         status:
           type: string
           enum: [not_started, in_progress, completed]
-        is_today:
-          type: boolean
       required:
         - progress
         - status

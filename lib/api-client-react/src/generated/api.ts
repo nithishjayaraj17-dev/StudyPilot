@@ -305,7 +305,7 @@ export const getGetTodayPlanUrl = (params?: GetTodayPlanParams,) => {
 }
 
 /**
- * Returns chapters suggested for today based on exam and class
+ * Returns prioritised chapters that fit within the user's daily study hours budget
  * @summary Get today's study plan
  */
 export const getTodayPlan = async (params?: GetTodayPlanParams, options?: RequestInit): Promise<Chapter[]> => {
@@ -374,7 +374,7 @@ export function useGetTodayPlan<TData = Awaited<ReturnType<typeof getTodayPlan>>
 
 
 
-export const getUpdateChapterProgressUrl = (id: number,) => {
+export const getUpdateChapterProgressUrl = (id: string,) => {
 
 
 
@@ -386,7 +386,7 @@ export const getUpdateChapterProgressUrl = (id: number,) => {
  * Update the progress percentage and status for a chapter
  * @summary Update chapter progress
  */
-export const updateChapterProgress = async (id: number,
+export const updateChapterProgress = async (id: string,
     progressInput: ProgressInput, options?: RequestInit): Promise<Chapter> => {
 
   return customFetch<Chapter>(getUpdateChapterProgressUrl(id),
@@ -403,8 +403,8 @@ export const updateChapterProgress = async (id: number,
 
 
 export const getUpdateChapterProgressMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateChapterProgress>>, TError,{id: number;data: BodyType<ProgressInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateChapterProgress>>, TError,{id: number;data: BodyType<ProgressInput>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateChapterProgress>>, TError,{id: string;data: BodyType<ProgressInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateChapterProgress>>, TError,{id: string;data: BodyType<ProgressInput>}, TContext> => {
 
 const mutationKey = ['updateChapterProgress'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -416,7 +416,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateChapterProgress>>, {id: number;data: BodyType<ProgressInput>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateChapterProgress>>, {id: string;data: BodyType<ProgressInput>}> = (props) => {
           const {id,data} = props ?? {};
 
           return  updateChapterProgress(id,data,requestOptions)
@@ -437,11 +437,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary Update chapter progress
  */
 export const useUpdateChapterProgress = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateChapterProgress>>, TError,{id: number;data: BodyType<ProgressInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateChapterProgress>>, TError,{id: string;data: BodyType<ProgressInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof updateChapterProgress>>,
         TError,
-        {id: number;data: BodyType<ProgressInput>},
+        {id: string;data: BodyType<ProgressInput>},
         TContext
       > => {
       return useMutation(getUpdateChapterProgressMutationOptions(options));

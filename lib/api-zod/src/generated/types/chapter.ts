@@ -5,20 +5,21 @@
  * StudyPilot API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { ChapterClass } from './chapterClass';
-import type { ChapterExam } from './chapterExam';
 import type { ChapterStatus } from './chapterStatus';
-import type { ChapterSubject } from './chapterSubject';
 
 export interface Chapter {
-  id: number;
+  id: string;
   name: string;
-  subject: ChapterSubject;
-  class: ChapterClass;
-  exam: ChapterExam;
+  subject: string;
+  class: string;
+  exam: string;
   /** Progress percentage 0-100 */
   progress: number;
   status: ChapterStatus;
   /** Whether this chapter is in today's plan */
   is_today: boolean;
+  /** Chapter difficulty level */
+  difficulty?: string;
+  /** Estimated hours to complete this chapter */
+  estimated_hours?: number;
 }

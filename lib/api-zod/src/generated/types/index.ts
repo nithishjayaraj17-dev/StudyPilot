@@ -7,19 +7,9 @@
  */
 
 export * from './chapter';
-export * from './chapterClass';
-export * from './chapterExam';
 export * from './chapterStatus';
-export * from './chapterSubject';
-export * from './getChaptersClass';
-export * from './getChaptersExam';
 export * from './getChaptersParams';
-export * from './getChaptersSubject';
-export * from './getChaptersSummaryClass';
-export * from './getChaptersSummaryExam';
 export * from './getChaptersSummaryParams';
-export * from './getTodayPlanClass';
-export * from './getTodayPlanExam';
 export * from './getTodayPlanParams';
 export * from './healthStatus';
 export * from './progressInput';

@@ -5,10 +5,12 @@
  * StudyPilot API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { GetTodayPlanClass } from './getTodayPlanClass';
-import type { GetTodayPlanExam } from './getTodayPlanExam';
 
 export type GetTodayPlanParams = {
-exam?: GetTodayPlanExam;
-class?: GetTodayPlanClass;
+exam?: string;
+class?: string;
+/**
+ * User's daily study hours budget (from profile)
+ */
+daily_hours?: number;
 };

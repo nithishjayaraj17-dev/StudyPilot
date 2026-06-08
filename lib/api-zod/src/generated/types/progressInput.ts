@@ -14,5 +14,4 @@ export interface ProgressInput {
      */
   progress: number;
   status: ProgressInputStatus;
-  is_today?: boolean;
 }

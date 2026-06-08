@@ -6,6 +6,12 @@ const router = Router();
 const BIOLOGY_EXAMS = ["NEET", "MHT-CET PCB"];
 const TABLE = "chapters_new";
 
+const DIFFICULTY_RANK: Record<string, number> = {
+  Hard: 3,
+  Medium: 2,
+  Easy: 1,
+};
+
 function applyBiologyFilter(query: ReturnType<typeof supabase.from>, exam?: string) {
   if (exam && !BIOLOGY_EXAMS.includes(exam)) {
     return query.neq("subject", "biology");
@@ -38,8 +44,7 @@ router.get("/chapters", async (req, res) => {
     return res.status(500).json({ error: error.message });
   }
 
-  const chapters = (data ?? []).map(mapRow);
-  return res.json(chapters);
+  return res.json((data ?? []).map(mapRow));
 });
 
 // GET /api/chapters/summary
@@ -62,7 +67,9 @@ router.get("/chapters/summary", async (req, res) => {
   }
 
   const rows = data ?? [];
-  const subjectMap: Record<string, { total: number; completed: number; in_progress: number; not_started: number; progress_sum: number }> = {};
+  const subjectMap: Record<string, {
+    total: number; completed: number; in_progress: number; not_started: number; progress_sum: number;
+  }> = {};
 
   for (const row of rows) {
     const s = capitalize(row.subject as string);
@@ -87,9 +94,15 @@ router.get("/chapters/summary", async (req, res) => {
   return res.json(summary);
 });
 
-// GET /api/chapters/today — returns in-progress or lowest-progress chapters as today's plan
+// GET /api/chapters/today
+// Algorithm:
+//   1. Fetch all non-completed chapters for the given exam/class
+//   2. Sort by difficulty DESC (Hard→Medium→Easy), then progress ASC (lowest first)
+//   3. Greedily select chapters whose estimated_hours fit within the daily_hours budget
+//   4. Return selected chapters (grouped by subject on the frontend)
 router.get("/chapters/today", async (req, res) => {
-  const { exam, class: classFilter } = req.query as Record<string, string | undefined>;
+  const { exam, class: classFilter, daily_hours } = req.query as Record<string, string | undefined>;
+  const budgetHours = parseFloat(daily_hours ?? "") || 4;
 
   let query = supabase.from(TABLE).select("*");
 
@@ -99,17 +112,46 @@ router.get("/chapters/today", async (req, res) => {
   }
   if (classFilter) query = query.eq("class", classFilter);
 
-  // Today's plan = in-progress chapters first, then not-started, limit 6
-  query = query.in("status", ["In Progress", "Not Started"]);
+  // Exclude completed chapters
+  query = query.neq("status", "Completed");
 
-  const { data, error } = await query.order("status").order("chapter_name").limit(6);
+  const { data, error } = await query;
 
   if (error) {
     req.log.error({ error }, "Failed to fetch today's plan");
     return res.status(500).json({ error: error.message });
   }
 
-  return res.json((data ?? []).map(mapRow));
+  const rows = data ?? [];
+
+  // Sort: difficulty DESC, then progress ASC (prioritise low-progress hard chapters)
+  rows.sort((a, b) => {
+    const da = DIFFICULTY_RANK[a.difficulty as string] ?? 0;
+    const db = DIFFICULTY_RANK[b.difficulty as string] ?? 0;
+    if (db !== da) return db - da;
+    return ((a.progress as number) ?? 0) - ((b.progress as number) ?? 0);
+  });
+
+  // Greedy fill within budget
+  const selected: typeof rows = [];
+  let hoursUsed = 0;
+
+  for (const ch of rows) {
+    const est = (ch.estimated_hours as number) ?? 1;
+    if (hoursUsed + est <= budgetHours + 0.5) {
+      // +0.5 tolerance so a single chapter slightly over budget still shows
+      selected.push(ch);
+      hoursUsed += est;
+    }
+    if (hoursUsed >= budgetHours) break;
+  }
+
+  // If nothing was selected (e.g. every chapter > budget), include the top-priority one anyway
+  if (selected.length === 0 && rows.length > 0) {
+    selected.push(rows[0]);
+  }
+
+  return res.json(selected.map(mapRow));
 });
 
 // PATCH /api/chapters/:id/progress
@@ -121,7 +163,6 @@ router.patch("/chapters/:id/progress", async (req, res) => {
     return res.status(400).json({ error: "progress must be a number 0–100" });
   }
 
-  // Map snake_case status to DB format
   const dbStatus = mapStatusToDb(status ?? deriveStatus(progress));
 
   const { data, error } = await supabase
@@ -151,8 +192,8 @@ function mapRow(row: Record<string, unknown>) {
     progress: row.progress ?? 0,
     status: st,
     is_today: st === "in_progress" || (row.progress as number) === 0,
-    difficulty: row.difficulty,
-    estimated_hours: row.estimated_hours,
+    difficulty: row.difficulty ?? null,
+    estimated_hours: row.estimated_hours ?? null,
   };
 }
 

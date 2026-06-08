@@ -48,7 +48,7 @@ export function ChapterCard({ chapter }: ChapterCardProps) {
       lastSavedProgress.current = newProgress;
 
       mutateFnRef.current(
-        { id: chapter.id as number, data: { progress: newProgress, status: status as any } },
+        { id: String(chapter.id), data: { progress: newProgress, status: status as any } },
         {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getGetChaptersQueryKey() });

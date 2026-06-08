@@ -22,20 +22,22 @@ export const HealthCheckResponse = zod.object({
  * @summary Get chapters
  */
 export const GetChaptersQueryParams = zod.object({
-  "exam": zod.enum(['MHT-CET PCM', 'JEE', 'NEET']).optional(),
-  "class": zod.enum(['11', '12']).optional(),
-  "subject": zod.enum(['Physics', 'Chemistry', 'Biology', 'Mathematics']).optional()
+  "exam": zod.coerce.string().optional(),
+  "class": zod.coerce.string().optional(),
+  "subject": zod.coerce.string().optional()
 })
 
 export const GetChaptersResponseItem = zod.object({
-  "id": zod.number(),
+  "id": zod.string(),
   "name": zod.string(),
-  "subject": zod.enum(['Physics', 'Chemistry', 'Biology', 'Mathematics']),
-  "class": zod.enum(['11', '12']),
-  "exam": zod.enum(['MHT-CET PCM', 'JEE', 'NEET']),
+  "subject": zod.string(),
+  "class": zod.string(),
+  "exam": zod.string(),
   "progress": zod.number().describe('Progress percentage 0-100'),
   "status": zod.enum(['not_started', 'in_progress', 'completed']),
-  "is_today": zod.boolean().describe('Whether this chapter is in today\'s plan')
+  "is_today": zod.boolean().describe('Whether this chapter is in today\'s plan'),
+  "difficulty": zod.string().optional().describe('Chapter difficulty level'),
+  "estimated_hours": zod.number().optional().describe('Estimated hours to complete this chapter')
 })
 export const GetChaptersResponse = zod.array(GetChaptersResponseItem)
 
@@ -45,8 +47,8 @@ export const GetChaptersResponse = zod.array(GetChaptersResponseItem)
  * @summary Get chapter progress summary
  */
 export const GetChaptersSummaryQueryParams = zod.object({
-  "exam": zod.enum(['MHT-CET PCM', 'JEE', 'NEET']).optional(),
-  "class": zod.enum(['11', '12']).optional()
+  "exam": zod.coerce.string().optional(),
+  "class": zod.coerce.string().optional()
 })
 
 export const GetChaptersSummaryResponseItem = zod.object({
@@ -61,23 +63,26 @@ export const GetChaptersSummaryResponse = zod.array(GetChaptersSummaryResponseIt
 
 
 /**
- * Returns chapters suggested for today based on exam and class
+ * Returns prioritised chapters that fit within the user's daily study hours budget
  * @summary Get today's study plan
  */
 export const GetTodayPlanQueryParams = zod.object({
-  "exam": zod.enum(['MHT-CET PCM', 'JEE', 'NEET']).optional(),
-  "class": zod.enum(['11', '12']).optional()
+  "exam": zod.coerce.string().optional(),
+  "class": zod.coerce.string().optional(),
+  "daily_hours": zod.coerce.number().optional().describe('User\'s daily study hours budget (from profile)')
 })
 
 export const GetTodayPlanResponseItem = zod.object({
-  "id": zod.number(),
+  "id": zod.string(),
   "name": zod.string(),
-  "subject": zod.enum(['Physics', 'Chemistry', 'Biology', 'Mathematics']),
-  "class": zod.enum(['11', '12']),
-  "exam": zod.enum(['MHT-CET PCM', 'JEE', 'NEET']),
+  "subject": zod.string(),
+  "class": zod.string(),
+  "exam": zod.string(),
   "progress": zod.number().describe('Progress percentage 0-100'),
   "status": zod.enum(['not_started', 'in_progress', 'completed']),
-  "is_today": zod.boolean().describe('Whether this chapter is in today\'s plan')
+  "is_today": zod.boolean().describe('Whether this chapter is in today\'s plan'),
+  "difficulty": zod.string().optional().describe('Chapter difficulty level'),
+  "estimated_hours": zod.number().optional().describe('Estimated hours to complete this chapter')
 })
 export const GetTodayPlanResponse = zod.array(GetTodayPlanResponseItem)
 
@@ -87,7 +92,7 @@ export const GetTodayPlanResponse = zod.array(GetTodayPlanResponseItem)
  * @summary Update chapter progress
  */
 export const UpdateChapterProgressParams = zod.object({
-  "id": zod.coerce.number()
+  "id": zod.coerce.string()
 })
 
 export const updateChapterProgressBodyProgressMin = 0;
@@ -97,19 +102,20 @@ export const updateChapterProgressBodyProgressMax = 100;
 
 export const UpdateChapterProgressBody = zod.object({
   "progress": zod.number().min(updateChapterProgressBodyProgressMin).max(updateChapterProgressBodyProgressMax),
-  "status": zod.enum(['not_started', 'in_progress', 'completed']),
-  "is_today": zod.boolean().optional()
+  "status": zod.enum(['not_started', 'in_progress', 'completed'])
 })
 
 export const UpdateChapterProgressResponse = zod.object({
-  "id": zod.number(),
+  "id": zod.string(),
   "name": zod.string(),
-  "subject": zod.enum(['Physics', 'Chemistry', 'Biology', 'Mathematics']),
-  "class": zod.enum(['11', '12']),
-  "exam": zod.enum(['MHT-CET PCM', 'JEE', 'NEET']),
+  "subject": zod.string(),
+  "class": zod.string(),
+  "exam": zod.string(),
   "progress": zod.number().describe('Progress percentage 0-100'),
   "status": zod.enum(['not_started', 'in_progress', 'completed']),
-  "is_today": zod.boolean().describe('Whether this chapter is in today\'s plan')
+  "is_today": zod.boolean().describe('Whether this chapter is in today\'s plan'),
+  "difficulty": zod.string().optional().describe('Chapter difficulty level'),
+  "estimated_hours": zod.number().optional().describe('Estimated hours to complete this chapter')
 })
 
 
