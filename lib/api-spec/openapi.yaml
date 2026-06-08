@@ -3,13 +3,17 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: StudyPilot API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: chapters
+    description: Chapter operations
+  - name: progress
+    description: Progress tracking operations
 paths:
   /healthz:
     get:
@@ -24,6 +28,121 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /chapters:
+    get:
+      operationId: getChapters
+      tags: [chapters]
+      summary: Get chapters
+      description: Returns chapters filtered by exam and class
+      parameters:
+        - name: exam
+          in: query
+          schema:
+            type: string
+            enum: [MHT-CET PCM, JEE, NEET]
+        - name: class
+          in: query
+          schema:
+            type: string
+            enum: ["11", "12"]
+        - name: subject
+          in: query
+          schema:
+            type: string
+            enum: [Physics, Chemistry, Biology, Mathematics]
+      responses:
+        "200":
+          description: List of chapters
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Chapter"
+
+  /chapters/summary:
+    get:
+      operationId: getChaptersSummary
+      tags: [chapters]
+      summary: Get chapter progress summary
+      description: Returns subject-level progress aggregates for dashboard
+      parameters:
+        - name: exam
+          in: query
+          schema:
+            type: string
+            enum: [MHT-CET PCM, JEE, NEET]
+        - name: class
+          in: query
+          schema:
+            type: string
+            enum: ["11", "12"]
+      responses:
+        "200":
+          description: Summary of progress by subject
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SubjectSummary"
+
+  /chapters/today:
+    get:
+      operationId: getTodayPlan
+      tags: [chapters]
+      summary: Get today's study plan
+      description: Returns chapters suggested for today based on exam and class
+      parameters:
+        - name: exam
+          in: query
+          schema:
+            type: string
+            enum: [MHT-CET PCM, JEE, NEET]
+        - name: class
+          in: query
+          schema:
+            type: string
+            enum: ["11", "12"]
+      responses:
+        "200":
+          description: Today's chapters plan
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Chapter"
+
+  /chapters/{id}/progress:
+    patch:
+      operationId: updateChapterProgress
+      tags: [progress]
+      summary: Update chapter progress
+      description: Update the progress percentage and status for a chapter
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgressInput"
+      responses:
+        "200":
+          description: Updated chapter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Chapter"
+        "404":
+          description: Chapter not found
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +153,76 @@ components:
       required:
         - status
 
+    Chapter:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        subject:
+          type: string
+          enum: [Physics, Chemistry, Biology, Mathematics]
+        class:
+          type: string
+          enum: ["11", "12"]
+        exam:
+          type: string
+          enum: [MHT-CET PCM, JEE, NEET]
+        progress:
+          type: integer
+          description: Progress percentage 0-100
+        status:
+          type: string
+          enum: [not_started, in_progress, completed]
+        is_today:
+          type: boolean
+          description: Whether this chapter is in today's plan
+      required:
+        - id
+        - name
+        - subject
+        - class
+        - exam
+        - progress
+        - status
+        - is_today
+
+    SubjectSummary:
+      type: object
+      properties:
+        subject:
+          type: string
+        total_chapters:
+          type: integer
+        completed:
+          type: integer
+        in_progress:
+          type: integer
+        not_started:
+          type: integer
+        avg_progress:
+          type: number
+      required:
+        - subject
+        - total_chapters
+        - completed
+        - in_progress
+        - not_started
+        - avg_progress
+
+    ProgressInput:
+      type: object
+      properties:
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        status:
+          type: string
+          enum: [not_started, in_progress, completed]
+        is_today:
+          type: boolean
+      required:
+        - progress
+        - status

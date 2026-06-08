@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "StudyPilot"
+version = "1.0.0"
+id = "artifacts/studypilot"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20782
+
+[services.development]
+run = "pnpm --filter @workspace/studypilot run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/studypilot", "run", "build" ]
+publicDir = "artifacts/studypilot/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20782"
+BASE_PATH = "/"
