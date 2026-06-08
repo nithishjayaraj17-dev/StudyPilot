@@ -35,3 +35,4 @@ externalPort = 3000
 
 [userenv.shared]
 SUPABASE_URL = "https://aajahtuunovocmzomrvl.supabase.co"
+VITE_SUPABASE_URL = "https://aajahtuunovocmzomrvl.supabase.co"

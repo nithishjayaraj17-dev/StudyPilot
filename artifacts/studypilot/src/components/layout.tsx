@@ -1,23 +1,26 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
 import { useFilters, EXAMS, CLASSES } from "@/lib/filter-context";
-import { BookOpen, LayoutDashboard, Target } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
+import { BookOpen, LayoutDashboard, Target, LogOut } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const { filters, setExam, setClassLevel } = useFilters();
+  const { user, signOut } = useAuth();
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      <header className="sticky top-0 z-30 border-b bg-card shadow-sm px-6 h-16 flex items-center justify-between">
-        <div className="flex items-center gap-6">
-          <Link href="/" className="flex items-center gap-2 font-bold text-lg text-primary">
+      <header className="sticky top-0 z-30 border-b bg-card shadow-sm px-4 md:px-6 h-16 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-4 min-w-0">
+          <Link href="/" className="flex items-center gap-2 font-bold text-lg text-primary shrink-0">
             <Target className="w-5 h-5" />
-            StudyPilot
+            <span className="hidden sm:inline">StudyPilot</span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-1 ml-4">
+          <nav className="hidden md:flex items-center gap-1">
             <Link
               href="/"
               className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
@@ -37,9 +40,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <Select value={filters.exam} onValueChange={(v) => setExam(v as any)}>
-            <SelectTrigger className="w-[160px] h-9" data-testid="select-exam">
+            <SelectTrigger className="w-[140px] md:w-[160px] h-9">
               <SelectValue placeholder="Select Exam" />
             </SelectTrigger>
             <SelectContent>
@@ -52,8 +55,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </Select>
 
           <Select value={filters.classLevel} onValueChange={(v) => setClassLevel(v as any)}>
-            <SelectTrigger className="w-[120px] h-9" data-testid="select-class">
-              <SelectValue placeholder="Select Class" />
+            <SelectTrigger className="w-[100px] md:w-[120px] h-9">
+              <SelectValue placeholder="Class" />
             </SelectTrigger>
             <SelectContent>
               {CLASSES.map((c) => (
@@ -63,6 +66,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
               ))}
             </SelectContent>
           </Select>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
+            onClick={signOut}
+            title={`Sign out${user?.email ? ` (${user.email})` : ""}`}
+          >
+            <LogOut className="w-4 h-4" />
+          </Button>
         </div>
       </header>
 
