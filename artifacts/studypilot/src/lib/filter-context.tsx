@@ -19,10 +19,16 @@ interface FilterContextType {
 
 const FilterContext = createContext<FilterContextType | undefined>(undefined);
 
-export function FilterProvider({ children }: { children: ReactNode }) {
+interface FilterProviderProps {
+  children: ReactNode;
+  initialExam?: Exam;
+  initialClass?: ClassLevel;
+}
+
+export function FilterProvider({ children, initialExam, initialClass }: FilterProviderProps) {
   const [filters, setFilters] = useState<FilterState>({
-    exam: "MHT-CET PCM",
-    classLevel: "Class 11",
+    exam: initialExam ?? "MHT-CET PCM",
+    classLevel: initialClass ?? "Class 11",
   });
 
   const setExam = (exam: Exam) => setFilters((prev) => ({ ...prev, exam }));
