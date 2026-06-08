@@ -1,10 +1,8 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
-import { useFilters } from "@/lib/filter-context";
-import { GetChaptersExam, GetChaptersClass } from "@workspace/api-client-react";
+import { useFilters, EXAMS, CLASSES } from "@/lib/filter-context";
 import { BookOpen, LayoutDashboard, Target } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -20,22 +18,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </Link>
 
           <nav className="hidden md:flex items-center gap-1 ml-4">
-            <Link 
-              href="/" 
+            <Link
+              href="/"
               className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                location === "/" 
-                  ? "bg-primary/10 text-primary" 
-                  : "text-muted-foreground hover:bg-muted"
+                location === "/" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"
               }`}
             >
               Dashboard
             </Link>
-            <Link 
-              href="/study" 
+            <Link
+              href="/study"
               className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                location === "/study" 
-                  ? "bg-primary/10 text-primary" 
-                  : "text-muted-foreground hover:bg-muted"
+                location === "/study" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"
               }`}
             >
               Study Plan
@@ -45,11 +39,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         <div className="flex items-center gap-3">
           <Select value={filters.exam} onValueChange={(v) => setExam(v as any)}>
-            <SelectTrigger className="w-[160px] h-9">
+            <SelectTrigger className="w-[160px] h-9" data-testid="select-exam">
               <SelectValue placeholder="Select Exam" />
             </SelectTrigger>
             <SelectContent>
-              {Object.values(GetChaptersExam).map((exam) => (
+              {EXAMS.map((exam) => (
                 <SelectItem key={exam} value={exam}>
                   {exam}
                 </SelectItem>
@@ -58,13 +52,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </Select>
 
           <Select value={filters.classLevel} onValueChange={(v) => setClassLevel(v as any)}>
-            <SelectTrigger className="w-[120px] h-9">
+            <SelectTrigger className="w-[120px] h-9" data-testid="select-class">
               <SelectValue placeholder="Select Class" />
             </SelectTrigger>
             <SelectContent>
-              {Object.values(GetChaptersClass).map((c) => (
+              {CLASSES.map((c) => (
                 <SelectItem key={c} value={c}>
-                  Class {c}
+                  {c}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -73,9 +67,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </header>
 
       <div className="flex flex-1">
-        {/* Mobile Nav */}
         <div className="md:hidden fixed bottom-0 left-0 right-0 border-t bg-card z-30 flex items-center justify-around h-14">
-          <Link 
+          <Link
             href="/"
             className={`flex flex-col items-center justify-center w-full h-full text-xs font-medium ${
               location === "/" ? "text-primary" : "text-muted-foreground"
@@ -84,7 +77,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <LayoutDashboard className="w-5 h-5 mb-1" />
             Dashboard
           </Link>
-          <Link 
+          <Link
             href="/study"
             className={`flex flex-col items-center justify-center w-full h-full text-xs font-medium ${
               location === "/study" ? "text-primary" : "text-muted-foreground"

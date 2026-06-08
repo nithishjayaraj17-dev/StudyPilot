@@ -1,79 +1,58 @@
 import { Router } from "express";
 import { supabase } from "../lib/supabase";
-import {
-  GetChaptersQueryParams,
-  GetChaptersSummaryQueryParams,
-  GetTodayPlanQueryParams,
-  UpdateChapterProgressParams,
-  UpdateChapterProgressBody,
-} from "@workspace/api-zod";
 
 const router = Router();
 
-// Biology is only available for NEET
-const BIOLOGY_EXAMS = ["NEET"];
+const BIOLOGY_EXAMS = ["NEET", "MHT-CET PCB"];
+const TABLE = "chapters_new";
+
+function applyBiologyFilter(query: ReturnType<typeof supabase.from>, exam?: string) {
+  if (exam && !BIOLOGY_EXAMS.includes(exam)) {
+    return query.neq("subject", "biology");
+  }
+  return query;
+}
 
 // GET /api/chapters
 router.get("/chapters", async (req, res) => {
-  const parsed = GetChaptersQueryParams.safeParse(req.query);
-  if (!parsed.success) {
-    return res.status(400).json({ error: parsed.error.message });
-  }
+  const { exam, class: classFilter, subject } = req.query as Record<string, string | undefined>;
 
-  const { exam, class: classFilter, subject } = parsed.data;
+  let query = supabase.from(TABLE).select("*");
 
-  let query = supabase.from("chapters").select("*");
-
-  if (exam) {
-    query = query.eq("exam", exam);
-  }
-
-  if (classFilter) {
-    query = query.eq("class", classFilter);
-  }
+  if (exam) query = query.eq("exam", exam);
+  if (classFilter) query = query.eq("class", classFilter);
 
   if (subject) {
-    // Enforce Biology restriction
-    if (subject === "Biology" && exam && !BIOLOGY_EXAMS.includes(exam)) {
+    if (subject.toLowerCase() === "biology" && exam && !BIOLOGY_EXAMS.includes(exam)) {
       return res.json([]);
     }
-    query = query.eq("subject", subject);
-  } else if (exam && !BIOLOGY_EXAMS.includes(exam)) {
-    // If no subject filter but exam excludes biology, filter it out
-    query = query.neq("subject", "Biology");
+    query = query.eq("subject", subject.toLowerCase());
+  } else {
+    query = applyBiologyFilter(query, exam);
   }
 
-  const { data, error } = await query.order("subject").order("name");
+  const { data, error } = await query.order("subject").order("chapter_name");
 
   if (error) {
     req.log.error({ error }, "Failed to fetch chapters");
     return res.status(500).json({ error: error.message });
   }
 
-  return res.json(data ?? []);
+  const chapters = (data ?? []).map(mapRow);
+  return res.json(chapters);
 });
 
 // GET /api/chapters/summary
 router.get("/chapters/summary", async (req, res) => {
-  const parsed = GetChaptersSummaryQueryParams.safeParse(req.query);
-  if (!parsed.success) {
-    return res.status(400).json({ error: parsed.error.message });
-  }
+  const { exam, class: classFilter } = req.query as Record<string, string | undefined>;
 
-  const { exam, class: classFilter } = parsed.data;
-
-  let query = supabase.from("chapters").select("subject, progress, status");
+  let query = supabase.from(TABLE).select("subject, progress, status");
 
   if (exam) {
     query = query.eq("exam", exam);
-    if (!BIOLOGY_EXAMS.includes(exam)) {
-      query = query.neq("subject", "Biology");
-    }
+    query = applyBiologyFilter(query, exam);
   }
-
-  if (classFilter) {
-    query = query.eq("class", classFilter);
-  }
+  if (classFilter) query = query.eq("class", classFilter);
 
   const { data, error } = await query;
 
@@ -83,22 +62,16 @@ router.get("/chapters/summary", async (req, res) => {
   }
 
   const rows = data ?? [];
-
-  // Group by subject
-  const subjectMap: Record<
-    string,
-    { total: number; completed: number; in_progress: number; not_started: number; progress_sum: number }
-  > = {};
+  const subjectMap: Record<string, { total: number; completed: number; in_progress: number; not_started: number; progress_sum: number }> = {};
 
   for (const row of rows) {
-    const s = row.subject as string;
-    if (!subjectMap[s]) {
-      subjectMap[s] = { total: 0, completed: 0, in_progress: 0, not_started: 0, progress_sum: 0 };
-    }
+    const s = capitalize(row.subject as string);
+    if (!subjectMap[s]) subjectMap[s] = { total: 0, completed: 0, in_progress: 0, not_started: 0, progress_sum: 0 };
     subjectMap[s].total++;
     subjectMap[s].progress_sum += row.progress ?? 0;
-    if (row.status === "completed") subjectMap[s].completed++;
-    else if (row.status === "in_progress") subjectMap[s].in_progress++;
+    const st = (row.status as string).toLowerCase();
+    if (st === "completed") subjectMap[s].completed++;
+    else if (st === "in progress") subjectMap[s].in_progress++;
     else subjectMap[s].not_started++;
   }
 
@@ -114,69 +87,91 @@ router.get("/chapters/summary", async (req, res) => {
   return res.json(summary);
 });
 
-// GET /api/chapters/today
+// GET /api/chapters/today — returns in-progress or lowest-progress chapters as today's plan
 router.get("/chapters/today", async (req, res) => {
-  const parsed = GetTodayPlanQueryParams.safeParse(req.query);
-  if (!parsed.success) {
-    return res.status(400).json({ error: parsed.error.message });
-  }
+  const { exam, class: classFilter } = req.query as Record<string, string | undefined>;
 
-  const { exam, class: classFilter } = parsed.data;
-
-  let query = supabase.from("chapters").select("*").eq("is_today", true);
+  let query = supabase.from(TABLE).select("*");
 
   if (exam) {
     query = query.eq("exam", exam);
-    if (!BIOLOGY_EXAMS.includes(exam)) {
-      query = query.neq("subject", "Biology");
-    }
+    query = applyBiologyFilter(query, exam);
   }
+  if (classFilter) query = query.eq("class", classFilter);
 
-  if (classFilter) {
-    query = query.eq("class", classFilter);
-  }
+  // Today's plan = in-progress chapters first, then not-started, limit 6
+  query = query.in("status", ["In Progress", "Not Started"]);
 
-  const { data, error } = await query.order("subject").order("name");
+  const { data, error } = await query.order("status").order("chapter_name").limit(6);
 
   if (error) {
     req.log.error({ error }, "Failed to fetch today's plan");
     return res.status(500).json({ error: error.message });
   }
 
-  return res.json(data ?? []);
+  return res.json((data ?? []).map(mapRow));
 });
 
 // PATCH /api/chapters/:id/progress
 router.patch("/chapters/:id/progress", async (req, res) => {
-  const paramsParsed = UpdateChapterProgressParams.safeParse({ id: Number(req.params.id) });
-  if (!paramsParsed.success) {
-    return res.status(400).json({ error: "Invalid chapter ID" });
+  const { id } = req.params;
+  const { progress, status } = req.body;
+
+  if (typeof progress !== "number" || progress < 0 || progress > 100) {
+    return res.status(400).json({ error: "progress must be a number 0–100" });
   }
 
-  const bodyParsed = UpdateChapterProgressBody.safeParse(req.body);
-  if (!bodyParsed.success) {
-    return res.status(400).json({ error: bodyParsed.error.message });
-  }
-
-  const { id } = paramsParsed.data;
-  const updateData = bodyParsed.data;
+  // Map snake_case status to DB format
+  const dbStatus = mapStatusToDb(status ?? deriveStatus(progress));
 
   const { data, error } = await supabase
-    .from("chapters")
-    .update(updateData)
+    .from(TABLE)
+    .update({ progress, status: dbStatus })
     .eq("id", id)
     .select()
     .single();
 
   if (error) {
     req.log.error({ error }, "Failed to update chapter progress");
-    if (error.code === "PGRST116") {
-      return res.status(404).json({ error: "Chapter not found" });
-    }
+    if (error.code === "PGRST116") return res.status(404).json({ error: "Chapter not found" });
     return res.status(500).json({ error: error.message });
   }
 
-  return res.json(data);
+  return res.json(mapRow(data));
 });
+
+function mapRow(row: Record<string, unknown>) {
+  const st = ((row.status as string) ?? "Not Started").toLowerCase().replace(/ /g, "_");
+  return {
+    id: row.id,
+    name: row.chapter_name,
+    subject: capitalize(row.subject as string),
+    class: (row.class as string).replace("Class ", ""),
+    exam: row.exam,
+    progress: row.progress ?? 0,
+    status: st,
+    is_today: st === "in_progress" || (row.progress as number) === 0,
+    difficulty: row.difficulty,
+    estimated_hours: row.estimated_hours,
+  };
+}
+
+function capitalize(s: string) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function deriveStatus(progress: number) {
+  if (progress === 0) return "not_started";
+  if (progress >= 100) return "completed";
+  return "in_progress";
+}
+
+function mapStatusToDb(status: string) {
+  switch (status) {
+    case "completed": return "Completed";
+    case "in_progress": return "In Progress";
+    default: return "Not Started";
+  }
+}
 
 export default router;

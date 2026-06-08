@@ -1,15 +1,20 @@
 import React, { createContext, useContext, useState, ReactNode } from "react";
-import { GetChaptersExam, GetChaptersClass } from "@workspace/api-client-react";
+
+export const EXAMS = ["MHT-CET PCM", "MHT-CET PCB", "JEE Main", "NEET"] as const;
+export const CLASSES = ["Class 11", "Class 12"] as const;
+
+export type Exam = typeof EXAMS[number];
+export type ClassLevel = typeof CLASSES[number];
 
 interface FilterState {
-  exam: typeof GetChaptersExam[keyof typeof GetChaptersExam];
-  classLevel: typeof GetChaptersClass[keyof typeof GetChaptersClass];
+  exam: Exam;
+  classLevel: ClassLevel;
 }
 
 interface FilterContextType {
   filters: FilterState;
-  setExam: (exam: FilterState["exam"]) => void;
-  setClassLevel: (classLevel: FilterState["classLevel"]) => void;
+  setExam: (exam: Exam) => void;
+  setClassLevel: (classLevel: ClassLevel) => void;
 }
 
 const FilterContext = createContext<FilterContextType | undefined>(undefined);
@@ -17,12 +22,11 @@ const FilterContext = createContext<FilterContextType | undefined>(undefined);
 export function FilterProvider({ children }: { children: ReactNode }) {
   const [filters, setFilters] = useState<FilterState>({
     exam: "MHT-CET PCM",
-    classLevel: "11",
+    classLevel: "Class 11",
   });
 
-  const setExam = (exam: FilterState["exam"]) => setFilters((prev) => ({ ...prev, exam }));
-  const setClassLevel = (classLevel: FilterState["classLevel"]) =>
-    setFilters((prev) => ({ ...prev, classLevel }));
+  const setExam = (exam: Exam) => setFilters((prev) => ({ ...prev, exam }));
+  const setClassLevel = (classLevel: ClassLevel) => setFilters((prev) => ({ ...prev, classLevel }));
 
   return (
     <FilterContext.Provider value={{ filters, setExam, setClassLevel }}>
@@ -33,8 +37,6 @@ export function FilterProvider({ children }: { children: ReactNode }) {
 
 export function useFilters() {
   const context = useContext(FilterContext);
-  if (context === undefined) {
-    throw new Error("useFilters must be used within a FilterProvider");
-  }
+  if (context === undefined) throw new Error("useFilters must be used within a FilterProvider");
   return context;
 }
