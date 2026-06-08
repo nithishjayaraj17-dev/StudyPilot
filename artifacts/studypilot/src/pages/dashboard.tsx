@@ -1,5 +1,4 @@
 import React, { useMemo } from "react";
-import { useFilters } from "@/lib/filter-context";
 import { useAuth } from "@/lib/auth-context";
 import {
   useGetTodayPlan,
@@ -15,34 +14,36 @@ import { Progress } from "@/components/ui/progress";
 import { BookOpen, Target, CalendarDays, Clock, Flame, CheckCircle2 } from "lucide-react";
 
 export default function Dashboard() {
-  const { filters } = useFilters();
   const { profile } = useAuth();
 
-  const examParam = filters.exam as any;
-  const classParam = filters.classLevel as any;
+  // All filtering is derived strictly from the user's profile
+  const exam = profile?.exam ?? "";
+  const classLevel = profile?.class ?? "";
   const dailyHours = profile?.daily_study_hours ?? 4;
 
   const { data: todayPlan, isLoading: isLoadingToday } = useGetTodayPlan(
-    { exam: examParam, class: classParam, daily_hours: dailyHours },
+    { exam, class: classLevel, daily_hours: dailyHours } as any,
     {
       query: {
-        queryKey: getGetTodayPlanQueryKey({ exam: examParam, class: classParam, daily_hours: dailyHours }),
+        enabled: !!exam && !!classLevel,
+        queryKey: getGetTodayPlanQueryKey({ exam, class: classLevel, daily_hours: dailyHours } as any),
       },
     }
   );
 
   const { data: summary, isLoading: isLoadingSummary } = useGetChaptersSummary(
-    { exam: examParam, class: classParam },
+    { exam, class: classLevel } as any,
     {
       query: {
-        queryKey: getGetChaptersSummaryQueryKey({ exam: examParam, class: classParam }),
+        enabled: !!exam && !!classLevel,
+        queryKey: getGetChaptersSummaryQueryKey({ exam, class: classLevel } as any),
       },
     }
   );
 
   // Group today's plan by subject
   const todayBySubject = useMemo(() => {
-    if (!todayPlan) return {};
+    if (!todayPlan) return {} as Record<string, typeof todayPlan>;
     return todayPlan.reduce(
       (acc, ch) => {
         const key = ch.subject;
@@ -56,7 +57,6 @@ export default function Dashboard() {
 
   const todaySubjects = Object.keys(todayBySubject).sort();
 
-  // Budget summary
   const plannedHours = useMemo(
     () => todayPlan?.reduce((s, c) => s + (c.estimated_hours ?? 1), 0) ?? 0,
     [todayPlan]
@@ -65,20 +65,21 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      {/* Page Header */}
+      {/* Page header */}
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
         <p className="text-muted-foreground mt-1">
-          {filters.exam} · {filters.classLevel}
+          {exam} · {classLevel}
         </p>
       </div>
 
-      {/* Subject Progress Cards */}
+      {/* Subject Progress */}
       <section>
         <div className="flex items-center gap-2 mb-4">
           <BookOpen className="w-5 h-5 text-primary" />
-          <h2 className="text-xl font-semibold tracking-tight">Subject Progress</h2>
+          <h2 className="text-xl font-semibold">Subject Progress</h2>
         </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {isLoadingSummary
             ? Array.from({ length: 3 }).map((_, i) => (
@@ -88,19 +89,15 @@ export default function Dashboard() {
                     <Skeleton className="h-8 w-16" />
                   </CardHeader>
                   <CardContent className="p-4 pt-0">
-                    <Skeleton className="h-2 w-full mt-4" />
+                    <Skeleton className="h-2 w-full mt-2" />
                     <Skeleton className="h-3 w-full mt-3" />
                   </CardContent>
                 </Card>
               ))
             : summary?.map((sub) => (
-                <Card
-                  key={sub.subject}
-                  className="overflow-hidden border-border/50"
-                  data-testid={`card-subject-${sub.subject}`}
-                >
+                <Card key={sub.subject} className="border-border/50">
                   <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
-                    <CardTitle className="text-sm font-medium text-muted-foreground capitalize">
+                    <CardTitle className="text-sm font-medium text-muted-foreground">
                       {sub.subject}
                     </CardTitle>
                     <BookOpen className="h-4 w-4 text-muted-foreground/40" />
@@ -126,11 +123,10 @@ export default function Dashboard() {
 
       {/* Today's Plan */}
       <section className="space-y-4">
-        {/* Header with budget bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <CalendarDays className="w-5 h-5 text-primary" />
-            <h2 className="text-xl font-semibold tracking-tight">Today's Plan</h2>
+            <h2 className="text-xl font-semibold">Today's Plan</h2>
           </div>
 
           {!isLoadingToday && todayPlan && todayPlan.length > 0 && (
@@ -155,19 +151,18 @@ export default function Dashboard() {
           )}
         </div>
 
-        {/* Priority legend */}
         {!isLoadingToday && todayPlan && todayPlan.length > 0 && (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Flame className="w-3.5 h-3.5 text-orange-400" />
-            <span>Ordered by difficulty (Hard first), then lowest progress</span>
-          </div>
+            Ordered by difficulty (Hard first), then lowest progress
+          </p>
         )}
 
         {isLoadingToday ? (
           <div className="space-y-6">
             {Array.from({ length: 2 }).map((_, i) => (
               <div key={i}>
-                <Skeleton className="h-5 w-28 mb-3 rounded" />
+                <Skeleton className="h-5 w-28 mb-3" />
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <Skeleton className="h-32 rounded-xl" />
                   <Skeleton className="h-32 rounded-xl" />
@@ -178,13 +173,14 @@ export default function Dashboard() {
         ) : todaySubjects.length > 0 ? (
           <div className="space-y-6">
             {todaySubjects.map((subject) => {
-              const chapters = todayBySubject[subject];
+              const chapters = todayBySubject[subject]!;
               const subjectHours = chapters.reduce((s, c) => s + (c.estimated_hours ?? 1), 0);
+
               return (
                 <div key={subject}>
-                  {/* Subject header */}
+                  {/* Subject divider */}
                   <div className="flex items-center gap-2 mb-3">
-                    <h3 className="font-semibold text-base capitalize">{subject}</h3>
+                    <h3 className="font-semibold text-base">{subject}</h3>
                     <Badge variant="outline" className="text-xs font-mono">
                       {subjectHours.toFixed(1)}h
                     </Badge>
@@ -194,7 +190,6 @@ export default function Dashboard() {
                     </span>
                   </div>
 
-                  {/* Chapter cards */}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     {chapters.map((chapter) => (
                       <ChapterCard key={chapter.id} chapter={chapter} />
@@ -212,7 +207,7 @@ export default function Dashboard() {
               </div>
               <h3 className="text-lg font-medium mb-1">All caught up!</h3>
               <p className="text-sm text-muted-foreground max-w-sm">
-                No pending chapters for {filters.exam} · {filters.classLevel}. Head to Study Plan to explore everything.
+                No pending chapters for {exam} · {classLevel}.
               </p>
             </CardContent>
           </Card>

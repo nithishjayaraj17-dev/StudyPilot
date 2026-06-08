@@ -2,43 +2,44 @@ import { Router } from "express";
 import { supabase } from "../lib/supabase";
 
 const router = Router();
-
-const BIOLOGY_EXAMS = ["NEET", "MHT-CET PCB"];
 const TABLE = "chapters_new";
 
-const DIFFICULTY_RANK: Record<string, number> = {
-  Hard: 3,
-  Medium: 2,
-  Easy: 1,
+const DIFFICULTY_RANK: Record<string, number> = { Hard: 3, Medium: 2, Easy: 1 };
+
+/**
+ * Strict per-exam subject whitelist — uses exact DB casing.
+ * DB stores: "physics", "chemistry", "mathematics", "Biology"
+ */
+const EXAM_ALLOWED_SUBJECTS: Record<string, string[]> = {
+  "JEE Main":    ["physics", "chemistry", "mathematics"],
+  "NEET":        ["physics", "chemistry", "Biology"],
+  "MHT-CET PCM": ["physics", "chemistry", "mathematics"],
+  "MHT-CET PCB": ["physics", "chemistry", "Biology"],
 };
 
-function applyBiologyFilter(query: ReturnType<typeof supabase.from>, exam?: string) {
-  if (exam && !BIOLOGY_EXAMS.includes(exam)) {
-    return query.neq("subject", "biology");
+function applyExamSubjectFilter(
+  query: ReturnType<typeof supabase.from>,
+  exam: string | undefined,
+) {
+  const allowed = exam ? EXAM_ALLOWED_SUBJECTS[exam] : undefined;
+  if (allowed) {
+    return (query as any).in("subject", allowed);
   }
   return query;
 }
 
-// GET /api/chapters
+// ─── GET /api/chapters ──────────────────────────────────────────────────────
 router.get("/chapters", async (req, res) => {
-  const { exam, class: classFilter, subject } = req.query as Record<string, string | undefined>;
+  const { exam, class: classFilter } = req.query as Record<string, string | undefined>;
 
-  let query = supabase.from(TABLE).select("*");
-
-  if (exam) query = query.eq("exam", exam);
-  if (classFilter) query = query.eq("class", classFilter);
-
-  if (subject) {
-    if (subject.toLowerCase() === "biology" && exam && !BIOLOGY_EXAMS.includes(exam)) {
-      return res.json([]);
-    }
-    query = query.eq("subject", subject.toLowerCase());
-  } else {
-    query = applyBiologyFilter(query, exam);
+  if (!exam || !classFilter) {
+    return res.status(400).json({ error: "exam and class query params are required" });
   }
 
-  const { data, error } = await query.order("subject").order("chapter_name");
+  let query = supabase.from(TABLE).select("*").eq("exam", exam).eq("class", classFilter);
+  query = applyExamSubjectFilter(query, exam);
 
+  const { data, error } = await query.order("subject").order("chapter_name");
   if (error) {
     req.log.error({ error }, "Failed to fetch chapters");
     return res.status(500).json({ error: error.message });
@@ -47,20 +48,22 @@ router.get("/chapters", async (req, res) => {
   return res.json((data ?? []).map(mapRow));
 });
 
-// GET /api/chapters/summary
+// ─── GET /api/chapters/summary ──────────────────────────────────────────────
 router.get("/chapters/summary", async (req, res) => {
   const { exam, class: classFilter } = req.query as Record<string, string | undefined>;
 
-  let query = supabase.from(TABLE).select("subject, progress, status");
-
-  if (exam) {
-    query = query.eq("exam", exam);
-    query = applyBiologyFilter(query, exam);
+  if (!exam || !classFilter) {
+    return res.status(400).json({ error: "exam and class query params are required" });
   }
-  if (classFilter) query = query.eq("class", classFilter);
+
+  let query = supabase
+    .from(TABLE)
+    .select("subject, progress, status")
+    .eq("exam", exam)
+    .eq("class", classFilter);
+  query = applyExamSubjectFilter(query, exam);
 
   const { data, error } = await query;
-
   if (error) {
     req.log.error({ error }, "Failed to fetch chapter summary");
     return res.status(500).json({ error: error.message });
@@ -72,10 +75,10 @@ router.get("/chapters/summary", async (req, res) => {
   }> = {};
 
   for (const row of rows) {
-    const s = capitalize(row.subject as string);
+    const s = normalizeSubjectDisplay(row.subject as string);
     if (!subjectMap[s]) subjectMap[s] = { total: 0, completed: 0, in_progress: 0, not_started: 0, progress_sum: 0 };
     subjectMap[s].total++;
-    subjectMap[s].progress_sum += row.progress ?? 0;
+    subjectMap[s].progress_sum += (row.progress as number) ?? 0;
     const st = (row.status as string).toLowerCase();
     if (st === "completed") subjectMap[s].completed++;
     else if (st === "in progress") subjectMap[s].in_progress++;
@@ -94,29 +97,29 @@ router.get("/chapters/summary", async (req, res) => {
   return res.json(summary);
 });
 
-// GET /api/chapters/today
+// ─── GET /api/chapters/today ────────────────────────────────────────────────
 // Algorithm:
-//   1. Fetch all non-completed chapters for the given exam/class
-//   2. Sort by difficulty DESC (Hard→Medium→Easy), then progress ASC (lowest first)
-//   3. Greedily select chapters whose estimated_hours fit within the daily_hours budget
-//   4. Return selected chapters (grouped by subject on the frontend)
+//   1. Fetch all non-completed chapters for exam + class (strict subject whitelist applied)
+//   2. Sort: difficulty DESC (Hard→Medium→Easy), then progress ASC (least done first)
+//   3. Greedy fill up to daily_hours budget using estimated_hours
 router.get("/chapters/today", async (req, res) => {
   const { exam, class: classFilter, daily_hours } = req.query as Record<string, string | undefined>;
+
+  if (!exam || !classFilter) {
+    return res.status(400).json({ error: "exam and class query params are required" });
+  }
+
   const budgetHours = parseFloat(daily_hours ?? "") || 4;
 
-  let query = supabase.from(TABLE).select("*");
-
-  if (exam) {
-    query = query.eq("exam", exam);
-    query = applyBiologyFilter(query, exam);
-  }
-  if (classFilter) query = query.eq("class", classFilter);
-
-  // Exclude completed chapters
-  query = query.neq("status", "Completed");
+  let query = supabase
+    .from(TABLE)
+    .select("*")
+    .eq("exam", exam)
+    .eq("class", classFilter)
+    .neq("status", "Completed");
+  query = applyExamSubjectFilter(query, exam);
 
   const { data, error } = await query;
-
   if (error) {
     req.log.error({ error }, "Failed to fetch today's plan");
     return res.status(500).json({ error: error.message });
@@ -124,7 +127,7 @@ router.get("/chapters/today", async (req, res) => {
 
   const rows = data ?? [];
 
-  // Sort: difficulty DESC, then progress ASC (prioritise low-progress hard chapters)
+  // Sort: difficulty DESC, then progress ASC
   rows.sort((a, b) => {
     const da = DIFFICULTY_RANK[a.difficulty as string] ?? 0;
     const db = DIFFICULTY_RANK[b.difficulty as string] ?? 0;
@@ -132,21 +135,20 @@ router.get("/chapters/today", async (req, res) => {
     return ((a.progress as number) ?? 0) - ((b.progress as number) ?? 0);
   });
 
-  // Greedy fill within budget
+  // Greedy fill
   const selected: typeof rows = [];
   let hoursUsed = 0;
 
   for (const ch of rows) {
     const est = (ch.estimated_hours as number) ?? 1;
     if (hoursUsed + est <= budgetHours + 0.5) {
-      // +0.5 tolerance so a single chapter slightly over budget still shows
       selected.push(ch);
       hoursUsed += est;
     }
     if (hoursUsed >= budgetHours) break;
   }
 
-  // If nothing was selected (e.g. every chapter > budget), include the top-priority one anyway
+  // Always show at least 1 chapter even if it exceeds budget
   if (selected.length === 0 && rows.length > 0) {
     selected.push(rows[0]);
   }
@@ -154,7 +156,7 @@ router.get("/chapters/today", async (req, res) => {
   return res.json(selected.map(mapRow));
 });
 
-// PATCH /api/chapters/:id/progress
+// ─── PATCH /api/chapters/:id/progress ───────────────────────────────────────
 router.patch("/chapters/:id/progress", async (req, res) => {
   const { id } = req.params;
   const { progress, status } = req.body;
@@ -181,24 +183,28 @@ router.patch("/chapters/:id/progress", async (req, res) => {
   return res.json(mapRow(data));
 });
 
+// ─── Helpers ────────────────────────────────────────────────────────────────
+
 function mapRow(row: Record<string, unknown>) {
   const st = ((row.status as string) ?? "Not Started").toLowerCase().replace(/ /g, "_");
   return {
-    id: row.id,
+    id: String(row.id),
     name: row.chapter_name,
-    subject: capitalize(row.subject as string),
+    subject: normalizeSubjectDisplay(row.subject as string),
     class: (row.class as string).replace("Class ", ""),
     exam: row.exam,
-    progress: row.progress ?? 0,
+    progress: (row.progress as number) ?? 0,
     status: st,
     is_today: st === "in_progress" || (row.progress as number) === 0,
-    difficulty: row.difficulty ?? null,
-    estimated_hours: row.estimated_hours ?? null,
+    difficulty: (row.difficulty as string) ?? null,
+    estimated_hours: (row.estimated_hours as number) ?? null,
   };
 }
 
-function capitalize(s: string) {
-  return s.charAt(0).toUpperCase() + s.slice(1);
+/** Normalize subject names to consistent Title Case for display */
+function normalizeSubjectDisplay(subject: string): string {
+  if (!subject) return subject;
+  return subject.charAt(0).toUpperCase() + subject.slice(1).toLowerCase();
 }
 
 function deriveStatus(progress: number) {
@@ -209,9 +215,9 @@ function deriveStatus(progress: number) {
 
 function mapStatusToDb(status: string) {
   switch (status) {
-    case "completed": return "Completed";
+    case "completed":  return "Completed";
     case "in_progress": return "In Progress";
-    default: return "Not Started";
+    default:           return "Not Started";
   }
 }
 

@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { useFilters } from "@/lib/filter-context";
+import { useAuth } from "@/lib/auth-context";
 import { useGetChapters, getGetChaptersQueryKey } from "@workspace/api-client-react";
 import { ChapterCard } from "@/components/chapter-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,18 +8,24 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 
 export default function StudyPlan() {
-  const { filters } = useFilters();
+  const { profile } = useAuth();
 
-  const examParam = filters.exam as any;
-  const classParam = filters.classLevel as any;
+  // All filtering is derived strictly from the user's profile
+  const exam = profile?.exam ?? "";
+  const classLevel = profile?.class ?? "";
 
   const { data: chapters, isLoading } = useGetChapters(
-    { exam: examParam, class: classParam },
-    { query: { queryKey: getGetChaptersQueryKey({ exam: examParam, class: classParam }) } }
+    { exam, class: classLevel } as any,
+    {
+      query: {
+        enabled: !!exam && !!classLevel,
+        queryKey: getGetChaptersQueryKey({ exam, class: classLevel } as any),
+      },
+    }
   );
 
   const groupedChapters = useMemo(() => {
-    if (!chapters) return {};
+    if (!chapters) return {} as Record<string, typeof chapters>;
     return chapters.reduce(
       (acc, chapter) => {
         const key = chapter.subject;
@@ -38,7 +44,7 @@ export default function StudyPlan() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Study Plan</h1>
         <p className="text-muted-foreground mt-1">
-          Complete syllabus for {filters.exam} — {filters.classLevel}
+          {exam} · {classLevel}
         </p>
       </div>
 
@@ -51,7 +57,7 @@ export default function StudyPlan() {
       ) : subjects.length > 0 ? (
         <Accordion type="multiple" defaultValue={subjects} className="w-full space-y-4">
           {subjects.map((subject) => {
-            const subjectChapters = groupedChapters[subject];
+            const subjectChapters = groupedChapters[subject]!;
             const completed = subjectChapters.filter((c) => c.status === "completed").length;
             const total = subjectChapters.length;
             const avgProgress =
@@ -64,15 +70,16 @@ export default function StudyPlan() {
                 key={subject}
                 value={subject}
                 className="border rounded-lg bg-card overflow-hidden"
-                data-testid={`accordion-subject-${subject}`}
               >
                 <AccordionTrigger className="px-6 py-4 hover:bg-muted/50 hover:no-underline">
                   <div className="flex items-center justify-between w-full pr-4 gap-4">
-                    <span className="font-semibold text-lg capitalize">{subject}</span>
+                    <span className="font-semibold text-lg">{subject}</span>
                     <div className="flex items-center gap-3">
                       <div className="hidden sm:flex items-center gap-2 w-32">
                         <Progress value={avgProgress} className="h-1.5 flex-1" />
-                        <span className="text-xs font-mono text-muted-foreground w-8 text-right">{avgProgress}%</span>
+                        <span className="text-xs font-mono text-muted-foreground w-8 text-right">
+                          {avgProgress}%
+                        </span>
                       </div>
                       <Badge variant="secondary" className="font-mono text-xs">
                         {completed}/{total}
@@ -93,7 +100,7 @@ export default function StudyPlan() {
         </Accordion>
       ) : (
         <div className="text-center py-16 border rounded-xl border-dashed">
-          <p className="text-muted-foreground">No chapters found for the selected exam and class.</p>
+          <p className="text-muted-foreground">No chapters found for {exam} · {classLevel}.</p>
         </div>
       )}
     </div>
