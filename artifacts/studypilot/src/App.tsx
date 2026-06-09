@@ -4,9 +4,12 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { FilterProvider, type Exam, type ClassLevel } from "@/lib/filter-context";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
+import { ThemeProvider } from "@/lib/theme-context";
 import { Layout } from "@/components/layout";
 import Dashboard from "@/pages/dashboard";
 import StudyPlan from "@/pages/study";
+import ImportantChapters from "@/pages/important";
+import Settings from "@/pages/settings";
 import Login from "@/pages/login";
 import Signup from "@/pages/signup";
 import Onboarding from "@/pages/onboarding";
@@ -31,9 +34,7 @@ function AppRoutes() {
   const { session, profile, loading, profileLoading } = useAuth();
 
   if (loading || (session && profileLoading)) return <Spinner />;
-
   if (!session) return <Redirect to="/login" />;
-
   if (!profile) return <Redirect to="/onboarding" />;
 
   return (
@@ -43,9 +44,11 @@ function AppRoutes() {
     >
       <Layout>
         <Switch>
-          <Route path="/" component={Dashboard} />
-          <Route path="/study" component={StudyPlan} />
-          <Route component={NotFound} />
+          <Route path="/"          component={Dashboard}         />
+          <Route path="/study"     component={StudyPlan}         />
+          <Route path="/important" component={ImportantChapters} />
+          <Route path="/settings"  component={Settings}          />
+          <Route                   component={NotFound}          />
         </Switch>
       </Layout>
     </FilterProvider>
@@ -63,26 +66,28 @@ function OnboardingRoute() {
 function Router() {
   return (
     <Switch>
-      <Route path="/login" component={() => <PublicRoute component={Login} />} />
-      <Route path="/signup" component={() => <PublicRoute component={Signup} />} />
+      <Route path="/login"      component={() => <PublicRoute component={Login}    />} />
+      <Route path="/signup"     component={() => <PublicRoute component={Signup}   />} />
       <Route path="/onboarding" component={OnboardingRoute} />
-      <Route component={AppRoutes} />
+      <Route                    component={AppRoutes}        />
     </Switch>
   );
 }
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <AuthProvider>
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-            <Router />
-          </WouterRouter>
-        </AuthProvider>
-        <Toaster />
-      </TooltipProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <AuthProvider>
+            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+              <Router />
+            </WouterRouter>
+          </AuthProvider>
+          <Toaster />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }
 

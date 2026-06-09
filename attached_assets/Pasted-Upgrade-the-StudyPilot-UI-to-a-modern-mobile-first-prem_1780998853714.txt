@@ -1,0 +1,79 @@
+Upgrade the StudyPilot UI to a modern, mobile-first, premium-looking design.
+
+DO NOT change backend logic or database structure.
+
+-----------------------------------
+1. MOBILE-FIRST DESIGN (VERY IMPORTANT)
+-----------------------------------
+- App must look like a mobile app first (not desktop website)
+- Use card-based layout
+- Add proper spacing for thumb navigation
+- Make all buttons large and touch-friendly
+- Remove clutter and improve readability on small screens
+- Ensure no horizontal scrolling anywhere
+
+-----------------------------------
+2. DARK MODE + LIGHT MODE
+-----------------------------------
+- Add a theme system with:
+  - Light mode (default or system-based)
+  - Dark mode (modern black/blue UI)
+- Add toggle switch in navbar
+- Save user preference in localStorage
+- Apply theme globally across all pages (dashboard, onboarding, tabs)
+
+-----------------------------------
+3. FILTER SYSTEM (USER CONTROLLABLE)
+-----------------------------------
+User must be able to change anytime:
+
+- Exam filter (JEE Main / NEET / MHT-CET PCM / MHT-CET PCB)
+- Class filter (11 / 12)
+- Daily study hours
+
+Requirements:
+- Add a "Settings" or "Profile" section
+- Allow editing these values anytime
+- On change → instantly refresh dashboard data
+- Update Supabase profiles table
+
+-----------------------------------
+4. DASHBOARD UI IMPROVEMENTS
+-----------------------------------
+- Clean modern dashboard layout
+- Show:
+  - Exam + Class at top as a pill badge
+  - Study hours clearly visible
+- Subject cards with:
+  - Progress bar
+  - Chapter count
+  - Active status
+- Smooth spacing and modern shadows
+
+-----------------------------------
+5. NAVIGATION BAR
+-----------------------------------
+Add bottom or top navigation (mobile style):
+
+Tabs:
+- Dashboard
+- Study Plan
+- Important Chapters
+- Settings
+
+-----------------------------------
+6. VISUAL STYLE (IMPORTANT)
+-----------------------------------
+- Use modern UI style (like Notion / Duolingo / Linear)
+- Soft shadows, rounded corners
+- Subtle animations
+- Clean typography
+- No heavy or cluttered UI
+
+-----------------------------------
+7. BEHAVIOR RULES
+-----------------------------------
+- Do NOT break existing Supabase logic
+- Do NOT remove filtering system
+- Do NOT change database schema
+- Only improve UI + user experience
