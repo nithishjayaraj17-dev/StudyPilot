@@ -63,15 +63,19 @@ export default function Dashboard() {
   );
   const budgetPct = Math.min(100, Math.round((plannedHours / dailyHours) * 100));
 
-  // ── Important chapters: Hard + incomplete, sorted difficulty→progress ─────
+  // ── Important chapters ────────────────────────────────────────────────────
+  // Filter: progress < 100 (all incomplete — exam/class/subject already filtered by backend)
+  // Sort:   1) difficulty Hard→Medium→Easy  2) lowest progress first  3) highest estimated_hours first
   const importantBySubject = useMemo(() => {
     if (!allChapters) return {} as Record<string, typeof allChapters>;
     const filtered = allChapters
-      .filter((c) => c.difficulty === "Hard" && c.progress < 100)
+      .filter((c) => c.progress < 100)
       .sort((a, b) => {
         const dd = (DIFFICULTY_RANK[b.difficulty ?? ""] ?? 0) - (DIFFICULTY_RANK[a.difficulty ?? ""] ?? 0);
         if (dd !== 0) return dd;
-        return a.progress - b.progress;
+        const dp = a.progress - b.progress;
+        if (dp !== 0) return dp;
+        return (b.estimated_hours ?? 0) - (a.estimated_hours ?? 0);
       });
     return filtered.reduce((acc, ch) => {
       if (!acc[ch.subject]) acc[ch.subject] = [];
@@ -81,7 +85,7 @@ export default function Dashboard() {
   }, [allChapters]);
 
   const importantSubjects = Object.keys(importantBySubject).sort();
-  const importantTotal = allChapters?.filter((c) => c.difficulty === "Hard" && c.progress < 100).length ?? 0;
+  const importantTotal = allChapters?.filter((c) => c.progress < 100).length ?? 0;
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
