@@ -9,6 +9,8 @@ export interface Profile {
   class: string;
   daily_study_hours: number;
   created_at: string;
+  streak_count: number;
+  last_active_date: string | null;
 }
 
 interface AuthContextType {

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { useStreak } from "@/hooks/use-streak";
 import {
   useGetTodayPlan,
   getGetTodayPlanQueryKey,
@@ -26,6 +27,7 @@ import {
 
 export default function Dashboard() {
   const { profile } = useAuth();
+  const { streakCount } = useStreak();
   const [searchQuery, setSearchQuery] = useState("");
 
   const exam = profile?.exam ?? "";
@@ -104,14 +106,29 @@ export default function Dashboard() {
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Header */}
-      <div className="flex items-start justify-between">
+      <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
           <p className="text-muted-foreground text-sm mt-0.5">{exam} · {classLevel}</p>
         </div>
-        <Badge variant="outline" className="font-mono mt-1">
-          <Clock className="w-3 h-3 mr-1" />{dailyHours}h / day
-        </Badge>
+        <div className="flex flex-col items-end gap-1.5 shrink-0">
+          {/* Streak badge */}
+          <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-semibold border ${
+            streakCount >= 7
+              ? "bg-orange-100 dark:bg-orange-900/30 border-orange-300 dark:border-orange-700 text-orange-700 dark:text-orange-300"
+              : streakCount >= 3
+              ? "bg-amber-100 dark:bg-amber-900/30 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300"
+              : "bg-muted border-border text-muted-foreground"
+          }`}>
+            <Flame className={`w-4 h-4 ${
+              streakCount >= 3 ? "text-orange-500" : "text-muted-foreground"
+            }`} />
+            <span>{streakCount} day{streakCount !== 1 ? "s" : ""}</span>
+          </div>
+          <Badge variant="outline" className="font-mono text-xs">
+            <Clock className="w-3 h-3 mr-1" />{dailyHours}h / day
+          </Badge>
+        </div>
       </div>
 
       {/* Search bar */}
