@@ -3,10 +3,11 @@ import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/lib/supabase-client";
 import { EXAMS, CLASSES, type Exam, type ClassLevel } from "@/lib/filter-context";
 import { useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Clock, LogOut, Moon, Sun, User, CheckCircle2 } from "lucide-react";
+import { BookOpen, Clock, LogOut, Moon, Sun, User, CheckCircle2, MessageSquare, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useTheme } from "@/lib/theme-context";
@@ -17,12 +18,21 @@ export default function Settings() {
   const { theme, toggleTheme } = useTheme();
   const queryClient = useQueryClient();
 
+  // ── Profile state ────────────────────────────────────────────────────────
   const [exam, setExam] = useState<Exam | null>(null);
   const [classLevel, setClassLevel] = useState<ClassLevel | null>(null);
   const [dailyHours, setDailyHours] = useState("4");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [error, setError] = useState("");
+  const [profileError, setProfileError] = useState("");
+
+  // ── Feedback state ───────────────────────────────────────────────────────
+  const [feedbackMessage, setFeedbackMessage] = useState("");
+  const [rating, setRating] = useState(0);
+  const [hoveredStar, setHoveredStar] = useState(0);
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
+  const [feedbackSent, setFeedbackSent] = useState(false);
+  const [feedbackError, setFeedbackError] = useState("");
 
   useEffect(() => {
     if (profile) {
@@ -33,12 +43,12 @@ export default function Settings() {
   }, [profile]);
 
   const handleSave = async () => {
-    setError("");
+    setProfileError("");
     setSaved(false);
     const hours = parseInt(dailyHours);
-    if (!exam) { setError("Please select an exam."); return; }
-    if (!classLevel) { setError("Please select a class."); return; }
-    if (isNaN(hours) || hours < 1 || hours > 16) { setError("Enter study hours between 1–16."); return; }
+    if (!exam) { setProfileError("Please select an exam."); return; }
+    if (!classLevel) { setProfileError("Please select a class."); return; }
+    if (isNaN(hours) || hours < 1 || hours > 16) { setProfileError("Enter study hours between 1–16."); return; }
     if (!user) return;
 
     setSaving(true);
@@ -50,13 +60,39 @@ export default function Settings() {
       daily_study_hours: hours,
     });
 
-    if (dbError) { setError(dbError.message); setSaving(false); return; }
+    if (dbError) { setProfileError(dbError.message); setSaving(false); return; }
 
     await refreshProfile();
     queryClient.invalidateQueries();
     setSaving(false);
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
+  };
+
+  const handleFeedbackSubmit = async () => {
+    setFeedbackError("");
+    if (!feedbackMessage.trim()) { setFeedbackError("Please write a message before submitting."); return; }
+    if (!user || !profile) return;
+
+    setSubmittingFeedback(true);
+    const { error } = await supabase.from("feedback").insert({
+      user_email: user.email,
+      exam: profile.exam,
+      class: profile.class,
+      message: feedbackMessage.trim(),
+      rating: rating > 0 ? rating : null,
+    });
+
+    if (error) {
+      setFeedbackError(error.message);
+      setSubmittingFeedback(false);
+      return;
+    }
+
+    setSubmittingFeedback(false);
+    setFeedbackSent(true);
+    setFeedbackMessage("");
+    setRating(0);
   };
 
   const hasChanges =
@@ -84,7 +120,12 @@ export default function Settings() {
               <p className="font-medium text-sm">{user?.email}</p>
               <p className="text-xs text-muted-foreground">Signed in with email</p>
             </div>
-            <Button variant="outline" size="sm" onClick={signOut} className="flex items-center gap-2 text-destructive border-destructive/30 hover:bg-destructive/10">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={signOut}
+              className="flex items-center gap-2 text-destructive border-destructive/30 hover:bg-destructive/10"
+            >
               <LogOut className="w-3.5 h-3.5" />
               Sign out
             </Button>
@@ -202,9 +243,9 @@ export default function Settings() {
             </div>
           </div>
 
-          {error && (
+          {profileError && (
             <div className="text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-3 py-2">
-              {error}
+              {profileError}
             </div>
           )}
 
@@ -234,12 +275,106 @@ export default function Settings() {
 
       {/* Current profile summary */}
       {profile && (
-        <div className="flex flex-wrap gap-2 justify-center pb-2">
+        <div className="flex flex-wrap gap-2 justify-center">
           <Badge variant="secondary">{profile.exam}</Badge>
           <Badge variant="outline">{profile.class}</Badge>
           <Badge variant="outline">{profile.daily_study_hours}h / day</Badge>
         </div>
       )}
+
+      {/* Feedback */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+            <MessageSquare className="w-4 h-4" /> Feedback
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {feedbackSent ? (
+            <div className="flex flex-col items-center justify-center py-6 text-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
+                <CheckCircle2 className="w-6 h-6 text-green-600 dark:text-green-400" />
+              </div>
+              <div>
+                <p className="font-semibold">Thank you for your feedback!</p>
+                <p className="text-sm text-muted-foreground mt-1">We really appreciate you taking the time.</p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setFeedbackSent(false)}
+                className="mt-1"
+              >
+                Send another
+              </Button>
+            </div>
+          ) : (
+            <>
+              {/* Star rating */}
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold">Rate your experience (optional)</Label>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setRating(star === rating ? 0 : star)}
+                      onMouseEnter={() => setHoveredStar(star)}
+                      onMouseLeave={() => setHoveredStar(0)}
+                      className="p-1 transition-transform hover:scale-110 focus-visible:outline-none"
+                      aria-label={`Rate ${star} star${star !== 1 ? "s" : ""}`}
+                    >
+                      <Star
+                        className={cn(
+                          "w-7 h-7 transition-colors",
+                          star <= (hoveredStar || rating)
+                            ? "fill-amber-400 text-amber-400"
+                            : "text-muted-foreground/30"
+                        )}
+                      />
+                    </button>
+                  ))}
+                  {rating > 0 && (
+                    <span className="text-xs text-muted-foreground ml-2">
+                      {["", "Poor", "Fair", "Good", "Great", "Excellent"][rating]}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Message */}
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold">Your message</Label>
+                <Textarea
+                  value={feedbackMessage}
+                  onChange={(e) => setFeedbackMessage(e.target.value)}
+                  placeholder="Tell us what you think, what's missing, or what could be better..."
+                  className="min-h-[100px] resize-none rounded-xl"
+                />
+              </div>
+
+              {feedbackError && (
+                <div className="text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-3 py-2">
+                  {feedbackError}
+                </div>
+              )}
+
+              <Button
+                onClick={handleFeedbackSubmit}
+                className="w-full h-11 font-semibold"
+                disabled={submittingFeedback || !feedbackMessage.trim()}
+              >
+                {submittingFeedback ? (
+                  <span className="flex items-center gap-2">
+                    <span className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                    Submitting…
+                  </span>
+                ) : "Submit Feedback"}
+              </Button>
+            </>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

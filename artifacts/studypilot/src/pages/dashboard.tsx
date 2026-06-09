@@ -1,26 +1,32 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
 import {
   useGetTodayPlan,
   getGetTodayPlanQueryKey,
   useGetChaptersSummary,
   getGetChaptersSummaryQueryKey,
+  useGetChapters,
+  getGetChaptersQueryKey,
 } from "@workspace/api-client-react";
 import { ChapterCard } from "@/components/chapter-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Input } from "@/components/ui/input";
 import {
   BookOpen,
   CalendarDays,
   Clock,
   Flame,
   CheckCircle2,
+  Search,
+  X,
 } from "lucide-react";
 
 export default function Dashboard() {
   const { profile } = useAuth();
+  const [searchQuery, setSearchQuery] = useState("");
 
   const exam = profile?.exam ?? "";
   const classLevel = profile?.class ?? "";
@@ -47,6 +53,37 @@ export default function Dashboard() {
     }
   );
 
+  // Fetched for search — already cached by the Important page; exam+class filtered by backend
+  const { data: allChapters } = useGetChapters(
+    { exam, class: classLevel } as any,
+    {
+      query: {
+        enabled: queryEnabled,
+        queryKey: getGetChaptersQueryKey({ exam, class: classLevel } as any),
+      },
+    }
+  );
+
+  // ── Search results ────────────────────────────────────────────────────────
+  const isSearching = searchQuery.trim().length > 0;
+
+  const searchResults = useMemo(() => {
+    if (!isSearching || !allChapters) return [];
+    const q = searchQuery.trim().toLowerCase();
+    return allChapters.filter((c) => c.name.toLowerCase().includes(q));
+  }, [allChapters, searchQuery, isSearching]);
+
+  const searchBySubject = useMemo(() => {
+    return searchResults.reduce((acc, ch) => {
+      if (!acc[ch.subject]) acc[ch.subject] = [];
+      acc[ch.subject].push(ch);
+      return acc;
+    }, {} as Record<string, typeof searchResults>);
+  }, [searchResults]);
+
+  const searchSubjects = Object.keys(searchBySubject).sort();
+
+  // ── Today's Plan grouping ─────────────────────────────────────────────────
   const todayBySubject = useMemo(() => {
     if (!todayPlan) return {} as Record<string, typeof todayPlan>;
     return todayPlan.reduce((acc, ch) => {
@@ -77,133 +114,202 @@ export default function Dashboard() {
         </Badge>
       </div>
 
-      {/* Subject Progress */}
-      <section>
-        <div className="flex items-center gap-2 mb-3">
-          <BookOpen className="w-4 h-4 text-primary" />
-          <h2 className="font-semibold text-base">Subject Progress</h2>
-        </div>
+      {/* Search bar */}
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+        <Input
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search chapters..."
+          className="pl-9 pr-9 h-11 rounded-xl bg-muted/40 border-border/60 focus-visible:bg-background"
+        />
+        {isSearching && (
+          <button
+            onClick={() => setSearchQuery("")}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+            aria-label="Clear search"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {isLoadingSummary
-            ? Array.from({ length: 3 }).map((_, i) => (
-                <Card key={i} className="rounded-2xl">
-                  <CardContent className="p-4">
-                    <Skeleton className="h-3 w-20 mb-3" />
-                    <Skeleton className="h-7 w-14 mb-2" />
-                    <Skeleton className="h-1.5 w-full" />
-                  </CardContent>
-                </Card>
-              ))
-            : summary?.map((sub) => (
-                <Card key={sub.subject} className="rounded-2xl border-border/50 shadow-sm">
-                  <CardHeader className="p-4 pb-1 flex flex-row items-center justify-between space-y-0">
-                    <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                      {sub.subject}
-                    </CardTitle>
-                    <BookOpen className="h-3.5 w-3.5 text-muted-foreground/30" />
-                  </CardHeader>
-                  <CardContent className="p-4 pt-1">
-                    <div className="text-3xl font-bold font-mono tracking-tight">
-                      {Math.round(sub.avg_progress)}%
-                    </div>
-                    <Progress value={sub.avg_progress} className="h-1.5 mt-2 mb-2" />
-                    <div className="text-xs text-muted-foreground flex justify-between">
-                      <span className="flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3" />
-                        {sub.completed}/{sub.total_chapters}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        {sub.in_progress} active
-                      </span>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-        </div>
-      </section>
-
-      {/* Today's Plan */}
-      <section>
-        <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
-          <div className="flex items-center gap-2">
-            <CalendarDays className="w-4 h-4 text-primary" />
-            <h2 className="font-semibold text-base">Today's Plan</h2>
-            {!isLoadingToday && todayPlan && (
-              <Badge variant="secondary" className="font-mono text-xs h-5 px-1.5">
-                {todayPlan.length}
-              </Badge>
-            )}
+      {/* ── SEARCH RESULTS ───────────────────────────────────────────────── */}
+      {isSearching ? (
+        <section>
+          <div className="flex items-center gap-2 mb-4">
+            <Search className="w-4 h-4 text-primary" />
+            <h2 className="font-semibold text-base">
+              Search Results
+            </h2>
+            <Badge variant="secondary" className="font-mono text-xs h-5 px-1.5">
+              {searchResults.length}
+            </Badge>
           </div>
 
-          {!isLoadingToday && todayPlan && todayPlan.length > 0 && (
-            <div className="flex items-center gap-2 text-sm">
-              <span className="font-mono text-muted-foreground text-xs">
-                {plannedHours.toFixed(1)}/{dailyHours}h
-              </span>
-              <div className="w-20 h-1.5 rounded-full bg-muted overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-primary transition-all"
-                  style={{ width: `${budgetPct}%` }}
-                />
-              </div>
+          {searchSubjects.length > 0 ? (
+            <div className="space-y-5">
+              {searchSubjects.map((subject) => {
+                const chapters = searchBySubject[subject]!;
+                return (
+                  <div key={subject}>
+                    <div className="flex items-center gap-2 mb-2.5">
+                      <h3 className="font-semibold text-sm">{subject}</h3>
+                      <div className="flex-1 h-px bg-border" />
+                      <span className="text-xs text-muted-foreground">{chapters.length}</span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3">
+                      {chapters.map((chapter) => (
+                        <ChapterCard key={chapter.id} chapter={chapter} />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
+          ) : (
+            <Card className="border-dashed rounded-2xl">
+              <CardContent className="flex flex-col items-center justify-center p-10 text-center">
+                <Search className="w-8 h-8 text-muted-foreground/40 mb-3" />
+                <h3 className="font-semibold mb-1">No results found</h3>
+                <p className="text-sm text-muted-foreground">
+                  No chapters match "{searchQuery}" in {exam} · {classLevel}
+                </p>
+              </CardContent>
+            </Card>
           )}
-        </div>
+        </section>
+      ) : (
+        <>
+          {/* Subject Progress */}
+          <section>
+            <div className="flex items-center gap-2 mb-3">
+              <BookOpen className="w-4 h-4 text-primary" />
+              <h2 className="font-semibold text-base">Subject Progress</h2>
+            </div>
 
-        {!isLoadingToday && todayPlan && todayPlan.length > 0 && (
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground mb-4">
-            <Flame className="w-3.5 h-3.5 text-orange-400" />
-            Hard first · lowest progress · fits your daily goal
-          </p>
-        )}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {isLoadingSummary
+                ? Array.from({ length: 3 }).map((_, i) => (
+                    <Card key={i} className="rounded-2xl">
+                      <CardContent className="p-4">
+                        <Skeleton className="h-3 w-20 mb-3" />
+                        <Skeleton className="h-7 w-14 mb-2" />
+                        <Skeleton className="h-1.5 w-full" />
+                      </CardContent>
+                    </Card>
+                  ))
+                : summary?.map((sub) => (
+                    <Card key={sub.subject} className="rounded-2xl border-border/50 shadow-sm">
+                      <CardHeader className="p-4 pb-1 flex flex-row items-center justify-between space-y-0">
+                        <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                          {sub.subject}
+                        </CardTitle>
+                        <BookOpen className="h-3.5 w-3.5 text-muted-foreground/30" />
+                      </CardHeader>
+                      <CardContent className="p-4 pt-1">
+                        <div className="text-3xl font-bold font-mono tracking-tight">
+                          {Math.round(sub.avg_progress)}%
+                        </div>
+                        <Progress value={sub.avg_progress} className="h-1.5 mt-2 mb-2" />
+                        <div className="text-xs text-muted-foreground flex justify-between">
+                          <span className="flex items-center gap-1">
+                            <CheckCircle2 className="w-3 h-3" />
+                            {sub.completed}/{sub.total_chapters}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Clock className="w-3 h-3" />
+                            {sub.in_progress} active
+                          </span>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+            </div>
+          </section>
 
-        {isLoadingToday ? (
-          <div className="space-y-5">
-            {Array.from({ length: 2 }).map((_, i) => (
-              <div key={i}>
-                <Skeleton className="h-4 w-24 mb-3" />
-                <div className="grid grid-cols-1 gap-3">
-                  <Skeleton className="h-28 rounded-2xl" />
-                  <Skeleton className="h-28 rounded-2xl" />
-                </div>
+          {/* Today's Plan */}
+          <section>
+            <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
+              <div className="flex items-center gap-2">
+                <CalendarDays className="w-4 h-4 text-primary" />
+                <h2 className="font-semibold text-base">Today's Plan</h2>
+                {!isLoadingToday && todayPlan && (
+                  <Badge variant="secondary" className="font-mono text-xs h-5 px-1.5">
+                    {todayPlan.length}
+                  </Badge>
+                )}
               </div>
-            ))}
-          </div>
-        ) : todaySubjects.length > 0 ? (
-          <div className="space-y-5">
-            {todaySubjects.map((subject) => {
-              const chapters = todayBySubject[subject]!;
-              const hrs = chapters.reduce((s, c) => s + (c.estimated_hours ?? 1), 0);
-              return (
-                <div key={subject}>
-                  <div className="flex items-center gap-2 mb-2.5">
-                    <h3 className="font-semibold text-sm">{subject}</h3>
-                    <Badge variant="outline" className="text-xs font-mono">{hrs.toFixed(1)}h</Badge>
-                    <div className="flex-1 h-px bg-border" />
-                  </div>
-                  <div className="grid grid-cols-1 gap-3">
-                    {chapters.map((chapter) => (
-                      <ChapterCard key={chapter.id} chapter={chapter} />
-                    ))}
+
+              {!isLoadingToday && todayPlan && todayPlan.length > 0 && (
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="font-mono text-muted-foreground text-xs">
+                    {plannedHours.toFixed(1)}/{dailyHours}h
+                  </span>
+                  <div className="w-20 h-1.5 rounded-full bg-muted overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-primary transition-all"
+                      style={{ width: `${budgetPct}%` }}
+                    />
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        ) : (
-          <Card className="border-dashed rounded-2xl">
-            <CardContent className="flex flex-col items-center justify-center p-10 text-center">
-              <div className="w-11 h-11 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mb-3">
-                <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400" />
+              )}
+            </div>
+
+            {!isLoadingToday && todayPlan && todayPlan.length > 0 && (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground mb-4">
+                <Flame className="w-3.5 h-3.5 text-orange-400" />
+                Hard first · lowest progress · fits your daily goal
+              </p>
+            )}
+
+            {isLoadingToday ? (
+              <div className="space-y-5">
+                {Array.from({ length: 2 }).map((_, i) => (
+                  <div key={i}>
+                    <Skeleton className="h-4 w-24 mb-3" />
+                    <div className="grid grid-cols-1 gap-3">
+                      <Skeleton className="h-28 rounded-2xl" />
+                      <Skeleton className="h-28 rounded-2xl" />
+                    </div>
+                  </div>
+                ))}
               </div>
-              <h3 className="font-semibold mb-1">All caught up!</h3>
-              <p className="text-sm text-muted-foreground">No pending chapters for today.</p>
-            </CardContent>
-          </Card>
-        )}
-      </section>
+            ) : todaySubjects.length > 0 ? (
+              <div className="space-y-5">
+                {todaySubjects.map((subject) => {
+                  const chapters = todayBySubject[subject]!;
+                  const hrs = chapters.reduce((s, c) => s + (c.estimated_hours ?? 1), 0);
+                  return (
+                    <div key={subject}>
+                      <div className="flex items-center gap-2 mb-2.5">
+                        <h3 className="font-semibold text-sm">{subject}</h3>
+                        <Badge variant="outline" className="text-xs font-mono">{hrs.toFixed(1)}h</Badge>
+                        <div className="flex-1 h-px bg-border" />
+                      </div>
+                      <div className="grid grid-cols-1 gap-3">
+                        {chapters.map((chapter) => (
+                          <ChapterCard key={chapter.id} chapter={chapter} />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <Card className="border-dashed rounded-2xl">
+                <CardContent className="flex flex-col items-center justify-center p-10 text-center">
+                  <div className="w-11 h-11 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mb-3">
+                    <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400" />
+                  </div>
+                  <h3 className="font-semibold mb-1">All caught up!</h3>
+                  <p className="text-sm text-muted-foreground">No pending chapters for today.</p>
+                </CardContent>
+              </Card>
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }
