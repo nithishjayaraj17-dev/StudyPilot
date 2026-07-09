@@ -9,7 +9,7 @@ import {
   Settings,
   Sun,
   Moon,
-  Target,
+
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +30,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Top bar */}
       <header className="sticky top-0 z-30 bg-card/80 backdrop-blur-md border-b border-border/60 px-4 h-14 flex items-center justify-between">
         <div className="flex items-center gap-2 font-bold text-primary">
-          <Target className="w-5 h-5" />
+         <img
+  src="/studypilot-logo.png"
+  alt="StudyPilot logo"
+  className="w-8 h-8 rounded-xl object-contain"
+/>
           <span className="text-base font-bold tracking-tight">StudyPilot</span>
         </div>
 
