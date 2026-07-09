@@ -1,3 +1,4 @@
+import { setBaseUrl } from "@workspace/api-client-react";
 import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -14,7 +15,14 @@ import Login from "@/pages/login";
 import Signup from "@/pages/signup";
 import Onboarding from "@/pages/onboarding";
 import NotFound from "@/pages/not-found";
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_BACKEND_URL ||
+  "";
 
+if (API_BASE_URL) {
+  setBaseUrl(API_BASE_URL);
+}
 const queryClient = new QueryClient();
 
 const Spinner = () => (
